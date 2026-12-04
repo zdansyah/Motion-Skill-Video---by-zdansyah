@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Motion Player</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<div id="ui" hidden>
+  <button id="pp" aria-label="play/pause">▶</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="clock">0:00</span>
+  <audio id="aud" preload="auto"></audio>
+</div>
+<script src="/runtime.js"></script>
+</body>
+</html>

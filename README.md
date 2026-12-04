@@ -1,0 +1,22 @@
+# Motion Skill Video
+
+Skill Claude untuk membuat **video landscape 1920×1080** (panjang, 3–20+ menit) dari skrip dengan **text-to-speech**, di mana animasi menempel tepat pada kata yang diucapkan, tampilan **flat, clean, rapi** (tanpa gradasi), dan hasilnya diaudit otomatis.
+
+Skill: [`.claude/skills/motion-video`](.claude/skills/motion-video/SKILL.md)
+
+## Pakai
+Di Claude Code (folder ini), cukup minta: *"Buat video dari skrip ini …"* — skill `motion-video` akan jalan sendiri.
+Manual:
+```bash
+S=.claude/skills/motion-video/scripts/build.py
+python3 $S doctor .                         # cek alat
+python3 $S init video-saya                  # lalu edit video-saya/storyboard.json
+python3 $S all video-saya                   # validate → suara → lint → render → verifikasi
+python3 $S serve video-saya                 # preview interaktif dengan audio
+```
+Butuh: `ffmpeg`, `node` + `playwright` (chromium), `python3`, `edge-tts` (`pip install edge-tts`, perlu internet) atau audio sendiri (`provider: files`).
+
+## Kenapa tidak drift
+Durasi scene diukur dari audio TTS; semua animasi dihitung dari satu fungsi `seek(t)` dan dirender frame-demi-frame; audio master disusun per-sampel. `verify.py` mengaudit onset suara tiap scene terhadap jadwal animasi.
+
+Contoh lengkap 13 scene: [`examples/demo`](.claude/skills/motion-video/examples/demo/storyboard.json). Pelajaran desain dari skill UI/UX acuan: [`reference/lessons-from-nuansa.md`](.claude/skills/motion-video/reference/lessons-from-nuansa.md).

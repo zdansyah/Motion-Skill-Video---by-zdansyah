@@ -1,0 +1,88 @@
+# Format `storyboard.json`
+
+```json
+{
+  "meta":   { ... },
+  "scenes": [ { "id": "s01", "layout": "title", "narration": "…", … } ]
+}
+```
+
+## `meta`
+| Kunci | Default | Keterangan |
+|---|---|---|
+| `title` | – | Judul video; jadi nama file `out/<judul>.mp4` |
+| `lang` | `id-ID` | Lokal pemformatan angka (`1.250` vs `1,250`) |
+| `theme` | `dark` | `dark` \| `light` |
+| `accent` | `#5B8CFF` | Satu-satunya warna aksen (hex). Pilih dari logo/brand. Kontras ≥ 4.5:1 terhadap latar. (`accent2` diabaikan; desain flat) |
+| `logo` | – | `assets/logo.svg|png` (transparan). Muncul kanan-atas & di title/outro |
+| `brand` | – | Teks pengganti logo |
+| `fps` | `30` | 24 / 25 / 30 / 60 |
+| `captions` | `false` | Subtitle dari timing kata; otomatis menyisakan ruang bawah |
+| `font` | Inter | `{"family":"X","files":{"400":"assets/x4.woff2","800":"assets/x8.woff2"}}` |
+| `tts` | lihat bawah | Provider & suara |
+| `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |
+| `pacing` | `{lead:.5, tail:.7, cueLead:.12}` | Hening awal/akhir scene (dtk) & berapa dtk elemen muncul *sebelum* kata |
+| `music`, `musicVolume` | –, `0.14` | File musik (di-loop, fade, otomatis *ducking* saat suara) |
+
+### `meta.tts`
+| provider | Keterangan |
+|---|---|
+| `edge` (default) | `{"provider":"edge","voice":"id-ID-ArdiNeural","rate":"+0%","pitch":"+0Hz"}`. Gratis, perlu internet, **timing kata asli** (paling akurat). Suara ID: `ArdiNeural`, `GadisNeural`. `rate`: `-10%` lebih lambat/tenang |
+| `files` | Audio sendiri/ElevenLabs/rekaman: taruh `audio/<id-scene>.mp3|wav|m4a`. Timing kata dihitung dari jeda nyata di audio |
+| `espeak` | Offline (`espeak-ng`), kualitas robotik; untuk draf |
+| `mock` | Suara sintetis (bukan ucapan) untuk uji alur & sinkron. `--provider mock` di CLI |
+
+## `scene` (umum)
+| Kunci | Keterangan |
+|---|---|
+| `id` | unik, `a-z0-9_-` |
+| `layout` | salah satu dari tabel di bawah |
+| `narration` | teks TTS dengan penanda `[[cue]]`. Kosong + `hold` (dtk) = scene tanpa suara |
+| `chapter` | label kecil kiri-atas (tidak tampil di title/section/outro) |
+| `chrome` | `false` untuk menyembunyikan label & logo scene itu |
+| `pacing` | override `lead/tail/cueLead` untuk scene ini |
+| `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |
+
+Kunci berakhiran `Cue` (mis. `subtitleCue`) atau objek berisi `"cue":"x"` mengikat elemen ke penanda `[[x]]`.
+
+## Layout
+Batas karakter di-*enforce* `validate`; lint browser memverifikasi hasil akhirnya.
+
+### `title` / `outro`
+`title` (≤ 44, `*sorot*`), `subtitle` (≤ 110, `subtitleCue`), `eyebrow`, `icon` (ikon pada kartu orbit).
+`outro` menambah `items: [{icon, text(≤28), cue}]` (maks 3 chip ajakan).
+
+### `section`
+`number` (default urutan), `title` (≤ 40), `subtitle`, `eyebrow`.
+
+### `bullets` — 2–4 kartu
+`headline` (≤ 44), `lede` (≤ 130), `items:[{icon, title(≤34), text(≤80), cue}]`.
+
+### `steps` — 2–4 langkah horizontal bernomor
+`headline` (≤ 64), `items:[{title, text, cue}]`. Batas per jumlah item (title / text):
+2 → 40 / 120 · 3 → 30 / 90 · 4 → 24 / 60.
+
+### `timeline` — 3–5 tonggak
+`headline`, `items:[{label(≤12), title, text, cue}]`. Batas: 3 → 30/90 · 4 → 24/60 · 5 → 18/44.
+
+### `stats` — 1–3 angka besar (count-up)
+`headline`, `items:[{value, prefix, suffix, decimals, group(false=tanpa pemisah ribuan), label(≤40), cue}]`.
+Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
+
+### `bars` — 2–6 batang horizontal
+`headline`, `suffix`/`prefix`, `max`, `items:[{label(≤20), value, cue}]`.
+
+### `compare` — dua kolom
+`headline`, `left:{title(≤28), points[2–4 ≤60], cue}`, `right:{…}`. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
+
+### `split` — teks kiri, visual kanan
+`headline` (≤ 44), `lede`, `items:[{icon, text(≤70), cue}]` (0–4), dan `visual`:
+- `{"type":"icon","icon":"video","icons":["clock","target"],"cue":"v"}` (hingga 4 ikon satelit)
+- `{"type":"image","src":"assets/foto.jpg","cue":"v"}`
+- `{"type":"code","lines":["…"],"cue":"v"}` (1–9 baris, ≤ 34 kar., tampil per baris)
+
+### `quote`
+`text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
+
+## Contoh lengkap
+`examples/demo/storyboard.json` (13 scene, semua layout).

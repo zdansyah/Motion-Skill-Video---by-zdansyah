@@ -1,0 +1,120 @@
+---
+name: motion-video
+description: Membuat video landscape panjang (1920×1080, 3–20+ menit) dari skrip/proyek menggunakan text-to-speech, dengan animasi yang menempel tepat pada kata yang diucapkan (tanpa drift), desain bersih-rapi-eye-catching, dan audit sinkron otomatis. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion", "video narasi", "video YouTube landscape", atau menyerahkan skrip/outline yang harus divisualkan dengan suara.
+---
+
+# Motion Video — skrip → suara → animasi → MP4 landscape
+
+Skill ini mengubah skrip menjadi video **landscape 1920×1080** yang suaranya, animasinya, dan durasinya **selalu sinkron**.
+Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-frame, bukan rekam layar).
+
+## Lima prinsip (tidak boleh dilanggar)
+
+1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
+2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
+3. **Hanya layout dari pustaka.** 11 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render.
+4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
+5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
+
+## Alur kerja
+
+Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah> <folder-proyek>`
+
+| # | Langkah | Perintah | Hasil |
+|---|---------|----------|-------|
+| 0 | Cek alat (sekali) | `doctor .` | ffmpeg/node/playwright/edge-tts siap |
+| 1 | **Intake** — tanyakan hanya yang belum jelas (lihat bawah) | — | brief |
+| 2 | Buat proyek | `init video-saya` | `storyboard.json`, `assets/`, `audio/` |
+| 3 | **Tulis storyboard** dari skrip user (aturan di bawah) | edit `storyboard.json` | |
+| 4 | Validasi cepat | `validate video-saya` | error/peringatan batas karakter, ikon, cue |
+| 5 | Suara + timeline | `audio video-saya` | `build/timeline.json`, `voice.wav`, tabel durasi |
+| 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** |
+| 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
+| 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
+| 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI` |
+
+`all <proyek>` menjalankan 4→9 berurutan. Preview interaktif dengan audio: `serve <proyek>` → buka `http://localhost:8765`.
+
+**Wajib sebelum render final:** `lint` = OK dan Anda sudah **melihat contact sheet** (langkah 7) serta memperbaiki apa pun yang janggal. Jangan render 10 menit lalu baru menemukan teks salah.
+
+Kecepatan render terukur ±1× durasi video di 4 core (36 dtk video ≈ 29 dtk render di 1080p); video 10 menit ≈ 10–15 menit. Jalankan di background untuk video panjang dan beri tahu user. Render ulang scene yang tidak berubah tidak perlu TTS ulang (cache per teks+suara).
+
+## Tentukan cakupan dulu
+| Permintaan | Lakukan |
+|---|---|
+| Video baru dari skrip | Seluruh alur 0→9 |
+| Ubah teks/angka/satu scene | Edit `storyboard.json` → `audio` (hanya scene berubah yang di-TTS) → `lint` → `stills` → `render` |
+| Ganti suara/tema/warna | Ubah `meta` → `audio` (suara baru di-cache ulang) → `stills` → `render` |
+| Revisi skrip besar | Setujui narasi dulu, baru storyboard; jangan render sebelum narasi final |
+
+## Intake (maks. satu pesan, lewati yang sudah diketahui)
+
+- **Tujuan & audiens** video, serta **durasi target** (menentukan jumlah scene: ±150 kata ≈ 1 menit).
+- **Skrip**: sudah ada? Jika belum, tulis dari outline lalu minta user setujui *narasinya* dulu (revisi teks murah, revisi render mahal).
+- **Bahasa & suara**: default `edge` (gratis, perlu internet). Indonesia: `id-ID-ArdiNeural` (pria), `id-ID-GadisNeural` (wanita). Inggris: `en-US-AndrewNeural`, `en-US-AriaNeural`. Atau user punya rekaman/ElevenLabs → provider `files`.
+- **Brand**: logo (svg/png → `assets/`), warna aksen (hex), tema `dark` (default) atau `light`, nama brand.
+- Musik latar (opsional, `meta.music`, otomatis menurun saat ada suara).
+
+Bila user tidak menjawab: pakai default (dark, aksen `#5B8CFF`/`#2DD4BF`, suara Ardi, tanpa musik) dan sebutkan di laporan.
+
+## Menulis storyboard
+
+Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `examples/demo/storyboard.json`.
+
+### Narasi (untuk telinga, bukan mata)
+- Kalimat pendek (≤ 22 kata), satu gagasan per kalimat. Tulis seperti bicara.
+- **Eja angka & singkatan sebagaimana diucapkan**: "tiga puluh frame per detik", bukan "30 fps"; huruf besar yang harus dibaca per huruf → tambahkan ke `meta.pronounce` (`"HD": "ha de"`). Teks di layar boleh angka.
+- Jangan membaca ulang teks layar kata demi kata. Layar = ringkasan/penegas, suara = penjelasan.
+- Satu scene = satu ide, **15–45 detik** (≈ 40–110 kata). Lebih panjang → pecah.
+
+### Struktur video panjang
+`title` (hook ≤ 15 dtk, janji nilai) → agenda singkat (`bullets`/`steps`) → per bab: `section` + 2–4 scene isi → bagian bukti (`stats`/`bars`/`compare`) → `quote` atau recap (`bullets`) → `outro` (satu ajakan). Beri `chapter` pada tiap scene (label kecil di kiri-atas + progress bar).
+
+### Pilih layout menurut isi
+| Isi | Layout | Batas |
+|---|---|---|
+| Pembuka / penutup | `title` / `outro` | title ≤ 44 kar., outro ≤ 3 chip |
+| Pergantian bab | `section` | title ≤ 40 kar. |
+| 2–4 poin dengan penjelasan | `bullets` | title ≤ 34, text ≤ 80 |
+| Urutan/proses | `steps` (2–4) atau `timeline` (3–5) | lihat tabel di referensi |
+| Angka kunci | `stats` (1–3), `bars` (2–6) | value pendek |
+| Dua pilihan/sebelum-sesudah | `compare` | 2–4 poin tiap sisi ≤ 60 kar. |
+| Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` |
+| Kutipan/pernyataan kuat | `quote` | ≤ 140 kar. |
+
+**Ritme:** jangan pakai layout yang sama >2 scene berturut-turut; selingi layout padat (`bullets`, `steps`) dengan layout lega (`section`, `quote`, `stats`). Jangan memaksa isi: batas karakter ada agar rapi — **ringkas teksnya, jangan kecilkan font**.
+
+### Cue (inti sinkronisasi)
+```json
+"narration": "Ada tiga masalah. [[a]] Pertama, suara tidak sinkron. [[b]] Kedua, teks bertumpuk.",
+"items": [ {"title":"Tidak sinkron","cue":"a"}, {"title":"Bertumpuk","cue":"b"} ]
+```
+- `[[a]]` menempel ke **kata berikutnya**; elemen muncul ±0,12 dtk sebelum kata itu diucapkan.
+- **Setiap item/elemen animasi wajib punya cue.** Tanpa cue, waktunya dibagi rata (tidak sinkron) dan `validate` memberi peringatan.
+- Urutan cue harus sama dengan urutan item. Hindari cue di 1 detik terakhir scene.
+- Elemen kepala (headline/title) muncul otomatis di awal; subtitle/lede/visual bisa diberi `subtitleCue`/`ledeCue`/`visual.cue`.
+- `*kata*` di judul = sorot gradien aksen (maks. 1–2 kata per judul).
+
+### Ikon, logo, gambar
+- Ikon hanya dari `player/icons.json` (63 ikon: `check, zap, shield, users, clock, trending, rocket, bulb, target, chart, code, …`). Nama tak dikenal ditolak `validate`.
+- Warna: satu aksen saja (`meta.accent`); ambil dari logo/brand. `accent2` tidak lagi dipakai (flat). Logo wajib flat (tanpa gradien).
+- Logo: `meta.logo` (svg/png transparan, tinggi ≥ 72px) otomatis di pojok kanan-atas + halaman judul.
+- Gambar: `split` dengan `visual:{"type":"image","src":"assets/foto.jpg"}` (rasio ±760×640, di-crop *cover*). Jangan menaruh gambar di layout lain.
+- Font kustom: `meta.font = {"family":"Poppins","files":{"400":"assets/f/p4.woff2","800":"assets/f/p8.woff2"}}`.
+
+## Setelah build — yang harus Anda lakukan
+
+1. Baca output `audio`: tabel durasi + sumber timing. `boundaries` (edge) paling akurat; `anchored/estimated` (file sendiri/espeak) ±100–250 ms — cukup, tapi beri jarak antar cue ≥ 0,6 dtk.
+2. `lint` harus bersih. Jika ada ✗: ringkas teks / kurangi item / pecah scene, **bukan** mengecilkan font atau mematikan lint.
+3. `stills` → **Read** setiap `sheet_N.png`. Periksa dengan `reference/qa-checklist.md` (teks terpotong, kesalahan ketik, ikon tak relevan, ruang kosong janggal).
+4. `render`. Laporan `VERIFIKASI` harus **LOLOS**: resolusi, jumlah frame, durasi audio = video (< 1 frame), SYNC AUDIT (onset suara tiap scene vs jadwal animasi), loudness ≈ −16 LUFS.
+5. Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.
+
+## Troubleshooting singkat
+- `edge-tts gagal`: tidak ada internet / diblokir → pakai `--provider files` (taruh `audio/<id>.mp3`) atau `espeak`. `--provider mock` hanya untuk uji alur (suara sintetis, bukan ucapan).
+- Kata dilafalkan salah → `meta.pronounce`, atau tulis ejaan fonetik di narasi (teks layar tetap benar karena terpisah).
+- Cue terasa terlambat/terlalu awal → `meta.pacing.cueLead` (default 0.12; naikkan ke 0.2 agar visual lebih dulu).
+- Jeda antar scene terlalu panjang/pendek → `meta.pacing.lead` (0.5) / `tail` (0.7), atau per scene `pacing`.
+- Mau subtitle → `meta.captions: true` (otomatis menyisakan ruang bawah).
+- Scene tanpa suara (jeda visual) → kosongkan `narration` dan beri `"hold": 4`.
+- Render terhenti di tengah → ulangi `render`; TTS tidak diulang (cache), hanya render.

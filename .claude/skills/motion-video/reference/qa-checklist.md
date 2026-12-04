@@ -1,0 +1,28 @@
+# QA checklist (jalankan sebelum melapor selesai)
+
+## A. Setelah `validate`/`audio`
+- [ ] 0 error; peringatan "item tanpa cue" = **nol** (kecuali disengaja).
+- [ ] Tabel durasi masuk akal: tiap scene 8–45 dtk; total ≈ target user (±10%).
+- [ ] Sumber timing: `boundaries`/`synthetic` (akurat) atau `anchored` (baik). Jika `estimated` → cue berjarak ≥ 0,6 dtk.
+- [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
+
+## B. Setelah `lint` + `stills` (lihat gambar sungguhan!)
+- [ ] `lint OK` (termasuk: tanpa gradien/bayangan, font ≥30, tidak keluar safe area).
+- [ ] Squint test: dari contact sheet, tiap scene punya **1 titik fokus**; aksen hanya ±10% layar.
+- [ ] Tidak ada typo/teks terpotong; nama, angka, dan istilah sama persis dengan skrip user.
+- [ ] Judul tidak yatim (satu kata di baris kedua) — ubah kata/ringkas.
+- [ ] Ikon relevan dengan isi; logo terbaca di latar.
+- [ ] Tidak ada ruang kosong janggal (scene hampir kosong → tambah poin atau ganti layout `quote`/`section`).
+- [ ] Layout berikutnya tidak identik >2 kali berturut-turut.
+- [ ] Kontras: teks muted masih terbaca (tema terang: periksa khusus).
+
+## C. Setelah `render` (laporan `VERIFIKASI`)
+- [ ] Resolusi 1920×1080, fps sesuai, jumlah frame = timeline.
+- [ ] Durasi video = durasi audio (selisih < 1 frame).
+- [ ] SYNC AUDIT lolos (deviasi onset ≤ 300 ms; praktisnya < 100 ms untuk `boundaries`).
+- [ ] Lead-in hening, tidak ada suara bocor antar scene.
+- [ ] Loudness −19…−13 LUFS (target −16), tidak clipping.
+- [ ] Buka `out/preview.mp4` atau `serve` dan tonton ≥ 3 titik (awal, tengah, akhir) bila memungkinkan; pastikan kata yang diucapkan = elemen yang muncul.
+
+## D. Laporan ke user
+Path file · durasi · jumlah scene · provider+suara · hasil VERIFIKASI (angka) · kompromi/peringatan · cara revisi (ubah narasi/teks di `storyboard.json`, jalankan `render` lagi; TTS yang tidak berubah di-cache).

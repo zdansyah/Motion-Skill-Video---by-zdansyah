@@ -1,0 +1,216 @@
+"""Storyboard: load, parse narration cues, validate (sebelum render, murah & cepat)."""
+import json
+import os
+import re
+
+CUE_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)\]\]")
+HERE = os.path.dirname(os.path.abspath(__file__))
+ICONS = set(json.load(open(os.path.join(HERE, "..", "player", "icons.json"))).keys())
+
+LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro"]
+
+# batas karakter supaya teks selalu muat di grid (lint browser tetap jadi hakim terakhir)
+HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44}
+BY_N = {  # (title_max, text_max) berdasarkan jumlah item
+    "steps": {2: (40, 120), 3: (30, 90), 4: (24, 60)},
+    "timeline": {3: (30, 90), 4: (24, 60), 5: (18, 44)},
+}
+VALUE_MAX = {1: 10, 2: 7, 3: 6}
+COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3)}
+
+
+def load(project):
+    path = os.path.join(project, "storyboard.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def parse_narration(text):
+    """-> (tokens, cues{name: token_index}). Marker [[x]] menempel ke KATA BERIKUTNYA."""
+    tokens, cues, pending = [], {}, []
+    for part in re.split(r"(\[\[[^\]]+\]\])", text or ""):
+        m = CUE_RE.fullmatch(part)
+        if m:
+            pending.append(m.group(1))
+            continue
+        for w in part.split():
+            for c in pending:
+                cues[c] = len(tokens)
+            pending = []
+            tokens.append(w)
+    for c in pending:  # marker di akhir kalimat -> pada akhir ucapan
+        cues[c] = len(tokens) - 1 if tokens else 0
+    return tokens, cues
+
+
+def spoken_tokens(tokens, pronounce):
+    """Terapkan kamus pelafalan. -> (spoken_text, start_index_of_each_original_token)."""
+    out, starts, n = [], [], 0
+    pr = {k.lower(): v for k, v in (pronounce or {}).items()}
+    for t in tokens:
+        core = re.sub(r"^[^\w]+|[^\w]+$", "", t)
+        rep = pr.get(core.lower())
+        spoken = t.replace(core, rep, 1) if rep and core else t
+        starts.append(n)
+        parts = spoken.split()
+        out.extend(parts)
+        n += len(parts)
+    return " ".join(out), starts
+
+
+def walk_cues(node, fn):
+    """Panggil fn(dict, key_at, cue_name) untuk setiap `cue` / `xxxCue`."""
+    if isinstance(node, dict):
+        for k, v in list(node.items()):
+            if k == "cue" and isinstance(v, str):
+                fn(node, "at", v)
+            elif k.endswith("Cue") and isinstance(v, str):
+                fn(node, k[:-3] + "At", v)
+            else:
+                walk_cues(v, fn)
+    elif isinstance(node, list):
+        for v in node:
+            walk_cues(v, fn)
+
+
+def validate(sb, project):
+    errs, warns = [], []
+    meta = sb.get("meta", {})
+    scenes = sb.get("scenes", [])
+    if not scenes:
+        errs.append("storyboard tidak punya scene")
+    if meta.get("fps", 30) not in (24, 25, 30, 60):
+        errs.append("meta.fps harus 24/25/30/60")
+    for k in ("logo", "music"):
+        if meta.get(k) and not os.path.exists(os.path.join(project, meta[k])):
+            errs.append(f"meta.{k}: file tidak ditemukan: {meta[k]}")
+    seen = set()
+    for i, sc in enumerate(scenes):
+        sid = sc.get("id", f"#{i}")
+        E = lambda m: errs.append(f"[{sid}] {m}")
+        W = lambda m: warns.append(f"[{sid}] {m}")
+        if not re.fullmatch(r"[a-z0-9_\-]+", str(sc.get("id", ""))):
+            E("id wajib huruf kecil/angka/_/-")
+        if sid in seen:
+            E("id duplikat")
+        seen.add(sid)
+        lay = sc.get("layout")
+        if lay not in LAYOUTS:
+            E(f"layout '{lay}' tidak dikenal. Pilih: {', '.join(LAYOUTS)}")
+            continue
+        tokens, cues = parse_narration(sc.get("narration", ""))
+        if not tokens and not sc.get("hold"):
+            E("narration kosong dan tidak ada `hold` (detik)")
+        if len(tokens) > 110:
+            W(f"narasi {len(tokens)} kata (>110) — pecah jadi 2 scene agar visual tetap segar")
+
+        hd = sc.get("headline") or sc.get("title") or ""
+        if lay in ("title", "outro") and not sc.get("title"):
+            E("wajib ada `title`")
+        if lay in ("title", "outro") and len(sc.get("title", "")) > 44:
+            E(f"title {len(sc['title'])} karakter (maks 44)")
+        if lay == "section" and len(sc.get("title", "")) > 40:
+            E(f"title {len(sc['title'])} karakter (maks 40)")
+        if lay in HEADLINE_MAX:
+            if not sc.get("headline"):
+                E("wajib ada `headline`")
+            elif len(sc["headline"]) > HEADLINE_MAX[lay]:
+                E(f"headline {len(sc['headline'])} karakter (maks {HEADLINE_MAX[lay]} untuk {lay})")
+        if len(sc.get("subtitle", "")) > 110:
+            E("subtitle > 110 karakter")
+        if len(sc.get("lede", "")) > 130:
+            E("lede > 130 karakter")
+
+        items = sc.get("items", [])
+        if lay in COUNT:
+            lo, hi = COUNT[lay]
+            if not (lo <= len(items) <= hi):
+                E(f"{lay} butuh {lo}–{hi} item (ada {len(items)})")
+        n = len(items)
+        for j, it in enumerate(items):
+            for key in ("icon",):
+                if it.get(key) and it[key] not in ICONS:
+                    E(f"item {j+1}: icon '{it[key]}' tidak ada. Lihat player/icons.json")
+            if lay in BY_N and n in BY_N[lay]:
+                tm, xm = BY_N[lay][n]
+                if len(it.get("title", "")) > tm:
+                    E(f"item {j+1}: title {len(it['title'])} karakter (maks {tm} untuk {n} item)")
+                if len(it.get("text", "")) > xm:
+                    E(f"item {j+1}: text {len(it['text'])} karakter (maks {xm} untuk {n} item)")
+            if lay == "bullets":
+                if not it.get("title"):
+                    E(f"item {j+1}: wajib ada title")
+                if len(it.get("title", "")) > 34:
+                    E(f"item {j+1}: title > 34 karakter")
+                if len(it.get("text", "")) > 80:
+                    E(f"item {j+1}: text > 80 karakter")
+            if lay == "stats":
+                if "value" not in it:
+                    E(f"item {j+1}: wajib ada value (angka)")
+                else:
+                    shown = f"{it.get('prefix','')}{it['value']:g}{it.get('suffix','')}"
+                    if len(shown) > VALUE_MAX.get(n, 6):
+                        E(f"item {j+1}: nilai '{shown}' terlalu panjang untuk {n} tile (maks {VALUE_MAX.get(n,6)})")
+                if len(it.get("label", "")) > 40:
+                    E(f"item {j+1}: label > 40 karakter")
+            if lay == "bars":
+                if "value" not in it:
+                    E(f"item {j+1}: wajib ada value")
+                if len(it.get("label", "")) > 20:
+                    E(f"item {j+1}: label > 20 karakter")
+            if lay in ("split", "outro") and len(it.get("text", "")) > (70 if lay == "split" else 28):
+                E(f"item {j+1}: text terlalu panjang")
+            if lay == "timeline" and len(it.get("label", "")) > 12:
+                E(f"item {j+1}: label > 12 karakter")
+        if lay == "compare":
+            for side in ("left", "right"):
+                o = sc.get(side) or {}
+                if not o.get("title") or not (2 <= len(o.get("points", [])) <= 4):
+                    E(f"{side}: butuh title + 2–4 points")
+                if len(o.get("title", "")) > 28:
+                    E(f"{side}.title > 28 karakter")
+                for p in o.get("points", []):
+                    if len(p) > 60:
+                        E(f"{side}: point > 60 karakter: '{p[:30]}…'")
+        if lay == "quote":
+            if not sc.get("text"):
+                E("quote butuh `text`")
+            elif len(sc["text"]) > 140:
+                E("quote text > 140 karakter")
+        if lay == "split":
+            v = sc.get("visual") or {}
+            if v.get("type", "icon") not in ("icon", "image", "code"):
+                E("visual.type: icon | image | code")
+            for ic in [v.get("icon")] + list(v.get("icons", [])):
+                if ic and ic not in ICONS:
+                    E(f"visual icon '{ic}' tidak ada")
+            if v.get("type") == "image" and not os.path.exists(os.path.join(project, v.get("src", "-"))):
+                E(f"visual.src tidak ditemukan: {v.get('src')}")
+            if v.get("type") == "code" and not (1 <= len(v.get("lines", [])) <= 9):
+                E("visual code: 1–9 baris")
+            if any(len(x) > 34 for x in v.get("lines", [])):
+                E("visual code: baris > 34 karakter")
+        if sc.get("icon") and sc["icon"] not in ICONS:
+            E(f"icon '{sc['icon']}' tidak ada")
+
+        # --- cue ---
+        used = set()
+
+        def chk(node, key, name):
+            used.add(name)
+            if name not in cues:
+                E(f"cue [[{name}]] dipakai di storyboard tapi tidak ada di narration")
+
+        walk_cues(sc, chk)
+        for name in cues:
+            if name not in used:
+                W(f"marker [[{name}]] di narasi tidak dipakai elemen mana pun")
+        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split"):
+            miss = [j + 1 for j, it in enumerate(items) if "cue" not in it]
+            if miss:
+                W(f"item {miss} tanpa cue → waktunya ditebak rata. Tambahkan [[cue]] di narasi agar tepat dengan suara")
+        if lay == "compare" and tokens:
+            for side in ("left", "right"):
+                if "cue" not in (sc.get(side) or {}):
+                    W(f"{side} tanpa cue")
+    return errs, warns

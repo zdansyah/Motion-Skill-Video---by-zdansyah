@@ -1,0 +1,335 @@
+{
+  "meta": {
+    "title": "Dari Skrip ke Video Otomatis",
+    "lang": "id-ID",
+    "theme": "dark",
+    "accent": "#5B8CFF",
+    "accent2": "#2DD4BF",
+    "logo": "assets/logo.svg",
+    "brand": "Motion Skill",
+    "fps": 30,
+    "captions": false,
+    "tts": {
+      "provider": "edge",
+      "voice": "id-ID-ArdiNeural",
+      "rate": "+0%"
+    },
+    "pacing": {
+      "lead": 0.5,
+      "tail": 0.7,
+      "cueLead": 0.12
+    },
+    "pronounce": {
+      "HD": "ha de",
+      "fps": "efpies"
+    }
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "layout": "title",
+      "chapter": "Pembuka",
+      "eyebrow": "Panduan singkat",
+      "title": "Dari *Skrip* ke Video, Otomatis",
+      "subtitle": "Suara, animasi, dan layout yang selalu sinkron.",
+      "subtitleCue": "sub",
+      "icon": "video",
+      "narration": "Halo semuanya. Di video ini kita akan melihat bagaimana sebuah skrip biasa bisa berubah menjadi video landscape yang rapi. [[sub]] Lengkap dengan suara dan animasi yang selalu tepat."
+    },
+    {
+      "id": "s02",
+      "layout": "section",
+      "chapter": "Masalah",
+      "number": 1,
+      "eyebrow": "Bagian satu",
+      "title": "Masalah yang *sering* muncul",
+      "subtitle": "Mengapa video otomatis terasa berantakan.",
+      "subtitleCue": "sub",
+      "narration": "Kita mulai dari masalahnya. [[sub]] Mengapa banyak video otomatis terasa berantakan."
+    },
+    {
+      "id": "s03",
+      "layout": "bullets",
+      "chapter": "Masalah",
+      "headline": "Kenapa video otomatis sering *berantakan*",
+      "lede": "Tiga hal ini paling sering terjadi.",
+      "items": [
+        {
+          "icon": "clock",
+          "title": "Suara dan visual tidak sinkron",
+          "text": "Animasi berjalan sendiri, tidak mengikuti ucapan.",
+          "cue": "a"
+        },
+        {
+          "icon": "layers",
+          "title": "Teks dan ikon bertumpuk",
+          "text": "Tidak ada aturan layout yang dijaga.",
+          "cue": "b"
+        },
+        {
+          "icon": "alert",
+          "title": "Durasi meleset di akhir",
+          "text": "Selisih kecil menumpuk sampai video selesai.",
+          "cue": "c"
+        }
+      ],
+      "narration": "Banyak video otomatis terasa tidak nyaman ditonton. [[a]] Pertama, suara dan visual tidak sinkron, sehingga animasi muncul terlalu cepat atau terlambat. [[b]] Kedua, teks dan ikon saling bertumpuk karena tidak ada aturan layout. [[c]] Dan ketiga, durasi meleset sedikit demi sedikit sampai video berakhir."
+    },
+    {
+      "id": "s04",
+      "layout": "section",
+      "chapter": "Solusi",
+      "number": 2,
+      "eyebrow": "Bagian dua",
+      "title": "Cara *kerjanya*",
+      "subtitle": "Satu sumber waktu untuk semuanya.",
+      "subtitleCue": "sub",
+      "narration": "Sekarang kita lihat solusinya. [[sub]] Satu sumber waktu untuk semuanya."
+    },
+    {
+      "id": "s05",
+      "layout": "steps",
+      "chapter": "Solusi",
+      "headline": "Empat langkah *sampai jadi*",
+      "items": [
+        {
+          "title": "Tulis skrip",
+          "text": "Tentukan tujuan dan audiens.",
+          "cue": "a"
+        },
+        {
+          "title": "Buat suara",
+          "text": "Durasi diukur dari audio.",
+          "cue": "b"
+        },
+        {
+          "title": "Render",
+          "text": "Frame demi frame, tanpa drift.",
+          "cue": "c"
+        },
+        {
+          "title": "Verifikasi",
+          "text": "Audit sinkron otomatis.",
+          "cue": "d"
+        }
+      ],
+      "narration": "Alurnya hanya empat langkah. [[a]] Satu, tulis skrip dan tentukan tujuan videonya. [[b]] Dua, buat suara untuk setiap scene, lalu ukur durasi aslinya. [[c]] Tiga, render dilakukan frame demi frame, bukan secara real time. [[d]] Empat, hasil akhir diperiksa otomatis sebelum Anda menontonnya."
+    },
+    {
+      "id": "s06",
+      "layout": "split",
+      "chapter": "Solusi",
+      "headline": "Satu sumber *waktu*",
+      "lede": "Durasi scene diukur dari audio, bukan ditebak.",
+      "items": [
+        {
+          "icon": "speaker",
+          "text": "Suara dibuat lebih dulu",
+          "cue": "a"
+        },
+        {
+          "icon": "clock",
+          "text": "Durasi diukur dari file audio",
+          "cue": "b"
+        },
+        {
+          "icon": "target",
+          "text": "Animasi mengikuti kata",
+          "cue": "c"
+        }
+      ],
+      "visual": {
+        "type": "icon",
+        "icon": "video",
+        "icons": [
+          "speaker",
+          "clock",
+          "target",
+          "check"
+        ],
+        "cue": "v"
+      },
+      "narration": "[[v]] Rahasia sinkronisasinya adalah satu sumber waktu. [[a]] Suara dibuat lebih dulu. [[b]] Lalu durasi setiap scene diukur dari file audio itu sendiri. [[c]] Setelah itu, setiap animasi dipasang tepat pada kata yang diucapkan."
+    },
+    {
+      "id": "s07",
+      "layout": "stats",
+      "chapter": "Hasil",
+      "headline": "Hasil yang *terukur*",
+      "items": [
+        {
+          "value": 100,
+          "suffix": "%",
+          "label": "Frame deterministik",
+          "cue": "a"
+        },
+        {
+          "value": 30,
+          "suffix": " fps",
+          "label": "Kecepatan frame stabil",
+          "cue": "b"
+        },
+        {
+          "value": 1080,
+          "suffix": "p",
+          "label": "Landscape Full HD",
+          "cue": "c",
+          "group": false
+        }
+      ],
+      "narration": "Hasilnya bisa diukur. [[a]] Setiap frame bersifat deterministik, jadi hasilnya selalu sama. [[b]] Video berjalan pada tiga puluh frame per detik. [[c]] Dan keluarannya landscape full HD, seribu delapan puluh piksel."
+    },
+    {
+      "id": "s08",
+      "layout": "compare",
+      "chapter": "Hasil",
+      "headline": "Cara lama *vs* cara baru",
+      "left": {
+        "title": "Manual",
+        "points": [
+          "Atur timing satu per satu",
+          "Sering meleset dari suara",
+          "Revisi berarti ulang semua"
+        ],
+        "cue": "l"
+      },
+      "right": {
+        "title": "Berbasis skrip",
+        "points": [
+          "Timing datang dari audio",
+          "Sinkron di setiap frame",
+          "Revisi cukup ubah teks"
+        ],
+        "cue": "r"
+      },
+      "narration": "Bandingkan dengan cara lama. [[l]] Secara manual, Anda mengatur timing satu per satu, hasilnya sering meleset dari suara, dan setiap revisi berarti mengulang banyak pekerjaan. [[r]] Dengan pendekatan berbasis skrip, timing datang dari audio, sinkron di setiap frame, dan revisi cukup dengan mengubah teks."
+    },
+    {
+      "id": "s09",
+      "layout": "timeline",
+      "chapter": "Alur",
+      "headline": "Alur produksi *lengkap*",
+      "items": [
+        {
+          "label": "Tahap 1",
+          "title": "Naskah",
+          "text": "Tulis ide dan skrip lengkap.",
+          "cue": "a"
+        },
+        {
+          "label": "Tahap 2",
+          "title": "Storyboard",
+          "text": "Pecah jadi scene dan cue.",
+          "cue": "b"
+        },
+        {
+          "label": "Tahap 3",
+          "title": "Render",
+          "text": "Frame demi frame, otomatis.",
+          "cue": "c"
+        },
+        {
+          "label": "Tahap 4",
+          "title": "Publikasi",
+          "text": "Unggah video yang lolos cek.",
+          "cue": "d"
+        }
+      ],
+      "narration": "Alur produksinya runtut. [[a]] Tahap pertama adalah naskah. [[b]] Lalu storyboard, tempat skrip dipecah menjadi scene dan penanda waktu. [[c]] Berikutnya render, yang berjalan otomatis. [[d]] Dan terakhir publikasi, setelah semua pemeriksaan lolos."
+    },
+    {
+      "id": "s10",
+      "layout": "bars",
+      "chapter": "Alur",
+      "headline": "Waktu kerja *lebih singkat*",
+      "suffix": "%",
+      "items": [
+        {
+          "label": "Edit manual",
+          "value": 100,
+          "cue": "a"
+        },
+        {
+          "label": "Template biasa",
+          "value": 45,
+          "cue": "b"
+        },
+        {
+          "label": "Motion Skill",
+          "value": 20,
+          "cue": "c"
+        }
+      ],
+      "narration": "Soal waktu kerja, perbedaannya terasa. [[a]] Edit manual membutuhkan waktu paling lama. [[b]] Template biasa memangkas sebagian. [[c]] Sedangkan Motion Skill, hanya sekitar seperlima dari waktu edit manual."
+    },
+    {
+      "id": "s11",
+      "layout": "quote",
+      "chapter": "Prinsip",
+      "text": "Video yang baik terasa *mudah* ditonton, karena tidak ada yang mengganggu.",
+      "textCue": "t",
+      "author": "Prinsip desain Motion Skill",
+      "authorCue": "au",
+      "narration": "Pada akhirnya, prinsipnya sederhana. [[t]] Video yang baik terasa mudah ditonton, karena tidak ada satu pun elemen yang mengganggu. [[au]] Itulah pegangan kami."
+    },
+    {
+      "id": "s12",
+      "layout": "split",
+      "chapter": "Prinsip",
+      "headline": "Skrip Anda *tetap* sederhana",
+      "lede": "Tulis teks, tandai kata kuncinya, selesai.",
+      "items": [
+        {
+          "icon": "file",
+          "text": "Satu file storyboard",
+          "cue": "a"
+        },
+        {
+          "icon": "check",
+          "text": "Tanda cue menentukan waktu muncul",
+          "cue": "b"
+        }
+      ],
+      "visual": {
+        "type": "code",
+        "lines": [
+          "\"layout\": \"steps\",",
+          "\"headline\": \"Empat langkah\",",
+          "\"items\": [",
+          "  { \"title\": \"Tulis skrip\",",
+          "    \"cue\": \"satu\" },",
+          "  …",
+          "]"
+        ],
+        "cue": "v"
+      },
+      "narration": "[[v]] Skrip Anda tetap sederhana. [[a]] Semuanya tersimpan dalam satu file storyboard. [[b]] Dan tanda cue di dalam narasi menentukan kapan setiap elemen muncul."
+    },
+    {
+      "id": "s13",
+      "layout": "outro",
+      "chapter": "Penutup",
+      "title": "Siap *membuat* videomu?",
+      "subtitle": "Mulai dari satu skrip.",
+      "icon": "rocket",
+      "items": [
+        {
+          "icon": "edit",
+          "text": "Tulis skrip",
+          "cue": "a"
+        },
+        {
+          "icon": "play",
+          "text": "Jalankan build",
+          "cue": "b"
+        },
+        {
+          "icon": "rocket",
+          "text": "Unggah",
+          "cue": "c"
+        }
+      ],
+      "narration": "Siap membuat videomu sendiri? [[a]] Tulis skripnya, [[b]] jalankan build, [[c]] lalu unggah hasilnya. Terima kasih sudah menonton."
+    }
+  ]
+}
