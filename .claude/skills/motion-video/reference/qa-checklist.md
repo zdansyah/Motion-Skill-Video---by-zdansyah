@@ -6,6 +6,11 @@
 - [ ] Sumber timing: `boundaries`/`synthetic` (akurat) atau `anchored` (baik). Jika `estimated` → cue berjarak ≥ 0,6 dtk.
 - [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
 
+## A2. Bila user menetapkan waktu
+- [ ] `plan` tidak menampilkan TERLALU PANJANG; jumlah `targetDuration` = target video.
+- [ ] Tidak ada scene dipercepat >1.15× tanpa alasan; tidak ada scene sepi >3 dtk.
+- [ ] Verifikasi: TIMING BUDGET ✓ dan total video = target.
+
 ## B. Setelah `lint` + `stills` (lihat gambar sungguhan!)
 - [ ] `lint OK` (termasuk: tanpa gradien/bayangan, font ≥30, tidak keluar safe area).
 - [ ] Squint test: dari contact sheet, tiap scene punya **1 titik fokus**; aksen hanya ±10% layar.

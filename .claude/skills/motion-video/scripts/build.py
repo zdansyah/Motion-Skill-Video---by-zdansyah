@@ -4,6 +4,7 @@
   build.py doctor   .                 cek alat yang dibutuhkan (ffmpeg, node, playwright, edge-tts, font)
   build.py init     <project>         scaffold proyek baru
   build.py validate <project>         cek storyboard (cepat, tanpa render)
+  build.py plan     <project>         anggaran waktu: perkiraan durasi & jumlah kata vs targetDuration (sebelum TTS)
   build.py audio    <project>         TTS + timeline.json + master audio
   build.py lint     <project>         cek layout di browser (overflow / tabrakan / safe area)
   build.py stills   <project>         screenshot tiap scene + contact sheet (untuk dilihat sebelum render)
@@ -74,6 +75,54 @@ def cmd_doctor(a):
     sys.exit(0 if ok else 1)
 
 
+# ----------------------------------------------------------------- plan (anggaran waktu, sebelum TTS)
+def cmd_plan(a):
+    """Perkiraan durasi narasi per scene dari jumlah karakter — untuk menyusun teks yang pas target waktu SEBELUM TTS.
+    Perkiraan ±10%; angka pasti baru ada setelah `audio`."""
+    sb = SB.load(a.project)
+    meta = sb["meta"]
+    P = {"lead": 0.5, "tail": 0.7, **meta.get("pacing", {})}
+    tcfg = meta.get("tts", {})
+    cps = float(tcfg.get("cps") or (15.0 if str(meta.get("lang", "id")).lower().startswith("en") else 14.0))
+    try:
+        cps *= 1 + float(str(tcfg.get("rate", "+0%")).rstrip("%")) / 100
+    except ValueError:
+        pass
+    maxsp = {"maxSpeed": 1.25, **meta.get("fit", {})}["maxSpeed"]
+    say(f"anggaran waktu — {cps:.1f} karakter/detik (override: meta.tts.cps), lead+tail per scene\n")
+    say(f"{'scene':<12}{'kata':>5}{'perkiraan':>10}{'target':>8}{'kata maks':>10}  status")
+    tot = tgt_tot = 0.0
+    for sc in sb["scenes"]:
+        tokens, _ = SB.parse_narration(sc.get("narration", ""))
+        text = " ".join(tokens)
+        est = len(text) / cps + 0.35 * sum(text.count(c) for c in ".!?") + 0.15 * sum(text.count(c) for c in ",;:")
+        sp = {**P, **sc.get("pacing", {})}
+        total = sp["lead"] + est + sp["tail"]
+        tg = sc.get("targetDuration")
+        if tg:
+            avail = tg - sp["lead"] - MIN_TAIL
+            wmax = int(len(tokens) * avail * maxsp / est) if est else 0
+            wmin = int(len(tokens) * avail * 0.6 / est) if est else 0
+            if est > avail * maxsp:
+                st = f"TERLALU PANJANG — pangkas ≤ {wmax} kata"
+            elif est > avail:
+                st = f"muat dengan percepatan {est/avail:.2f}×"
+            elif tg - sp["lead"] - est > max(3.0, 0.35 * tg):
+                st = f"terlalu sepi — tambah ± {max(0, int(len(tokens)*(avail*0.85-est)/est)) if est else 0} kata"
+            else:
+                st = "OK"
+            tgt_tot += tg
+            say(f"{sc['id']:<12}{len(tokens):>5}{est:>9.1f}s{tg:>7.0f}s{wmax:>10}  {st}")
+            tot += tg
+        else:
+            say(f"{sc['id']:<12}{len(tokens):>5}{est:>9.1f}s{'-':>8}{'-':>10}  alami → {total:.1f}s total scene")
+            tot += total
+    mt = meta.get("targetDuration")
+    say(f"\nperkiraan total {tot/60:.1f} menit ({tot:.0f}s)" + (f" · target video {mt/60:.1f} menit ({mt}s)" if mt else ""))
+    if mt and abs(tot - mt) > 0.03 * mt:
+        say(f"⚠ selisih {tot-mt:+.0f}s dari target. Beri `targetDuration` per scene yang jumlahnya {mt}s, atau pangkas/tambah narasi.")
+
+
 # ----------------------------------------------------------------- init
 def cmd_init(a):
     p = a.project
@@ -104,6 +153,50 @@ def cmd_validate(a, quiet=False):
     return sb
 
 
+# ----------------------------------------------------------------- fit ke target waktu
+MIN_TAIL = 0.35  # detik hening minimum setelah kata terakhir
+
+
+def fit_scene(sc, sp, fps, meta, audio, adur, words, tokens, b, i, errors):
+    """Pas-kan scene ke `targetDuration` (detik, exact ke frame).
+    Terlalu panjang -> percepat suara (atempo, nada tetap) sampai muat, maks fit.maxSpeed (1.25).
+    Terlalu pendek  -> sisa waktu jadi hening di akhir (peringatan bila terlalu kosong).
+    Return: (audio, adur, words, frames, info)"""
+    target = sc.get("targetDuration")
+    if not target:
+        return audio, adur, words, None, {}
+    fc = {"maxSpeed": 1.25, **meta.get("fit", {})}
+    frames = round(target * fps)
+    dur = frames / fps
+    info = {"target": target, "speed": 1.0}
+    if not adur:
+        return audio, adur, words, frames, info
+    avail = dur - sp["lead"] - MIN_TAIL
+    if avail < 1:
+        errors.append(f"[{sc['id']}] targetDuration {target}s terlalu pendek untuk lead {sp['lead']}s + narasi")
+        return audio, adur, words, frames, info
+    if adur > avail + 1e-6:
+        f = adur / avail
+        if f > fc["maxSpeed"]:
+            fit_words = max(1, int(len(tokens) * avail * fc["maxSpeed"] / adur))
+            errors.append(f"[{sc['id']}] narasi {adur:.1f}s tidak muat di {target}s (butuh percepatan {f:.2f}×, maks {fc['maxSpeed']}×). "
+                          f"Pangkas jadi ≤ {fit_words} kata (sekarang {len(tokens)}), atau naikkan targetDuration ke ≥ {sp['lead']+MIN_TAIL+adur/fc['maxSpeed']:.0f}s")
+            return audio, adur, words, frames, info
+        out = os.path.join(b, f"fit_{i:03d}.wav")
+        sh(["ffmpeg", "-y", "-v", "error", "-i", audio, "-af", f"atempo={f:.5f}", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", out])
+        new = TTS.duration(out)
+        real = adur / new
+        words = [{"w": w["w"], "s": w["s"] / real, "e": w["e"] / real} for w in words]
+        audio, adur = out, new
+        info["speed"] = round(real, 3)
+        if real > 1.15:
+            say(f"  ⚠ [{sc['id']}] suara dipercepat {real:.2f}× agar pas {target}s — terdengar cepat; lebih baik pangkas narasi")
+    slack = dur - sp["lead"] - adur
+    if slack > max(3.0, 0.35 * dur):
+        say(f"  ⚠ [{sc['id']}] sisa hening {slack:.1f}s dari {target}s — tambah narasi (~{int(len(tokens)*slack/max(adur,1))} kata) atau kecilkan targetDuration")
+    return audio, adur, words, frames, info
+
+
 # ----------------------------------------------------------------- audio + timeline
 def cmd_audio(a):
     sb = cmd_validate(a, quiet=True)
@@ -118,7 +211,7 @@ def cmd_audio(a):
         cfg["provider"] = a.provider
     say(f"TTS: provider={cfg['provider']} voice={cfg.get('voice','-')} fps={fps}")
 
-    t, out, finals, report = 0.0, [], [], []
+    t, out, finals, report, fit_errors = 0.0, [], [], [], []
     for i, sc in enumerate(sb["scenes"]):
         sp = {**P, **sc.get("pacing", {})}
         tokens, cues = SB.parse_narration(sc.get("narration", ""))
@@ -130,16 +223,17 @@ def cmd_audio(a):
             audio = r["audio"]
         else:
             audio = None
+        audio, adur, words, fit_frames, fit = fit_scene(sc, sp, fps, meta, audio, adur, words, tokens, b, i, fit_errors)
         raw = sp["lead"] + adur + sp["tail"]
         if sc.get("hold"):
             raw = max(raw, sc["hold"])
-        frames = math.ceil(raw * fps - 1e-9)
+        frames = fit_frames if fit_frames else math.ceil(raw * fps - 1e-9)
         dur = frames / fps
         S = copy.deepcopy(sc)
         S.pop("narration", None)
         S.update(start=round(t, 6), duration=round(dur, 6), frames=frames, lead=sp["lead"], audioDur=round(adur, 4),
                  words=[{"w": w["w"], "s": round(w["s"] + sp["lead"], 4), "e": round(w["e"] + sp["lead"], 4)} for w in words],
-                 timing=timing)
+                 timing=timing, **({"target": fit["target"], "speed": fit["speed"]} if fit else {}))
         ctime = {n: max(0.2, sp["lead"] + words[idx]["s"] - sp["cueLead"]) for n, idx in cues.items()}
         S["cues"] = {n: round(v, 3) for n, v in ctime.items()}
 
@@ -177,9 +271,13 @@ def cmd_audio(a):
             sh(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"anullsrc=r={SR}:cl=mono", "-t", f"{dur:.6f}",
                 "-c:a", "pcm_s16le", fw])
         finals.append(fw)
-        report.append((sc["id"], t, dur, adur, timing, len(tokens)))
+        report.append((sc["id"], t, dur, adur, timing, len(tokens), fit))
         t += dur
 
+    if fit_errors:
+        for e in fit_errors:
+            say('  ✗', e)
+        sys.exit(f'audio: {len(fit_errors)} scene tidak muat di targetDuration — ringkas narasi lalu ulangi')
     total = round(t, 6)
     # concat tanpa re-encode -> durasi = jumlah persis
     lst = os.path.join(b, "concat.txt")
@@ -205,13 +303,20 @@ def cmd_audio(a):
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
-    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "accent2", "logo", "brand", "captions", "font")},
+    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "accent2", "logo", "brand", "captions", "font", "targetDuration")},
           "fps": fps, "width": 1920, "height": 1080, "total": total, "frames": sum(s["frames"] for s in out),
           "previewAudio": "build/audio_final.m4a", "scenes": out}
     json.dump(tl, open(os.path.join(b, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    say(f"\n{'scene':<14}{'mulai':>8}{'durasi':>8}{'suara':>8}  timing")
-    for sid, st, d, ad, tm, n in report:
-        say(f"{sid:<14}{st:>8.2f}{d:>8.2f}{ad:>8.2f}  {tm if n else 'tanpa narasi'}")
+    say(f"\n{'scene':<14}{'mulai':>8}{'durasi':>8}{'target':>8}{'suara':>8}{'speed':>7}  timing")
+    for sid, st, d, ad, tm, n, ft in report:
+        tg = f"{ft['target']:.1f}" if ft else "-"
+        sp_ = f"{ft['speed']:.2f}×" if ft else "-"
+        say(f"{sid:<14}{st:>8.2f}{d:>8.2f}{tg:>8}{ad:>8.2f}{sp_:>7}  {tm if n else 'tanpa narasi'}")
+    mt = meta.get("targetDuration")
+    if mt:
+        diff = total - mt
+        flag = "✓" if abs(diff) <= max(0.1, 0.01 * mt) else "⚠"
+        say(f"\n{flag} total {total:.2f}s vs target video {mt}s (selisih {diff:+.2f}s)" + ("" if flag == "✓" else " — atur `targetDuration` per scene (jumlahnya harus = target video) atau ubah panjang narasi"))
     m, s = divmod(total, 60)
     say(f"\naudio OK — total {int(m)}:{s:05.2f} ({tl['frames']} frame @ {fps}fps), voice.wav = timeline ±0")
     return tl
@@ -295,7 +400,7 @@ def cmd_serve(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["doctor", "init", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
+    ap.add_argument("cmd", choices=["doctor", "plan", "init", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
     ap.add_argument("project")
     ap.add_argument("--provider", help="override meta.tts.provider (edge|files|espeak|mock)")
     ap.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
@@ -303,7 +408,7 @@ def main():
     ap.add_argument("--skip-lint", action="store_true")
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
-    {"doctor": cmd_doctor, "init": cmd_init, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
+    {"doctor": cmd_doctor, "plan": cmd_plan, "init": cmd_init, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
      "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve}[a.cmd](a)
 
 

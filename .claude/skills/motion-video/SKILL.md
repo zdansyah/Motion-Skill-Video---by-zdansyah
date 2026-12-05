@@ -27,6 +27,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 2 | Buat proyek | `init video-saya` | `storyboard.json`, `assets/`, `audio/` |
 | 3 | **Tulis storyboard** dari skrip user (aturan di bawah) | edit `storyboard.json` | |
 | 4 | Validasi cepat | `validate video-saya` | error/peringatan batas karakter, ikon, cue |
+| 4b | **Anggaran waktu** (wajib bila user menyebut durasi/detik) | `plan video-saya` | perkiraan durasi & jumlah kata maks per scene vs target |
 | 5 | Suara + timeline | `audio video-saya` | `build/timeline.json`, `voice.wav`, tabel durasi |
 | 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** |
 | 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
@@ -47,9 +48,26 @@ Kecepatan render terukur ±1× durasi video di 4 core (36 dtk video ≈ 29 dtk r
 | Ganti suara/tema/warna | Ubah `meta` → `audio` (suara baru di-cache ulang) → `stills` → `render` |
 | Revisi skrip besar | Setujui narasi dulu, baru storyboard; jangan render sebelum narasi final |
 
+## Kontrol waktu — saat user menetapkan durasi (WAJIB dipakai)
+
+Dua jenis permintaan, keduanya ditangani agar hasil tidak gagal atau melar:
+
+**A. Hanya TTS (tanpa target waktu)** — durasi mengikuti suara; sinkron dijamin oleh prinsip 1–2. Tidak perlu `targetDuration`.
+
+**B. User menetapkan waktu** ("video 5 menit", "scene ini 12 detik", skrip bertimestamp `00:00–00:12 …`):
+1. Terjemahkan ke `targetDuration` (detik) **per scene** dan `meta.targetDuration` (total). Dari timestamp: durasi scene = start berikutnya − start ini (scene terakhir = akhir − start). Jumlah `targetDuration` harus = target total.
+2. Jalankan `plan` **sebelum** TTS. Perbaiki teks sampai tidak ada baris `TERLALU PANJANG` / `terlalu sepi`. Aturan praktis: Indonesia ≈ 14 karakter/dtk (≈ 2,3 kata/dtk), Inggris ≈ 15; kurangi `lead`+`tail` (±1,2 dtk) dari target scene.
+3. `audio` mengukur durasi asli lalu **mengepaskan** otomatis:
+   - terlalu panjang → suara dipercepat (`atempo`, nada tetap) hingga muat, maks `meta.fit.maxSpeed` (default 1.25×); animasi ikut menyesuaikan karena timing kata ikut diskalakan. >1.15× diberi peringatan (terdengar cepat → lebih baik pangkas narasi);
+   - terlalu pendek → sisa waktu menjadi hening di akhir (peringatan bila sepi >3 dtk → tambah narasi);
+   - mustahil muat → **ditolak** dengan saran "pangkas jadi ≤ N kata". Perbaiki teks, jangan naikkan `maxSpeed` melewati 1.3.
+4. `verify` memeriksa **TIMING BUDGET**: tiap scene ber-target = target persis (±1 frame) dan total = target video.
+
+Durasi scene hasil `targetDuration` **tepat ke frame**, sehingga titik waktu (mis. scene ke-3 mulai di 00:24.000) pasti sesuai permintaan. Jangan pernah memperpanjang video dengan menurunkan kecepatan suara atau mematikan fit; ubah teks atau target.
+
 ## Intake (maks. satu pesan, lewati yang sudah diketahui)
 
-- **Tujuan & audiens** video, serta **durasi target** (menentukan jumlah scene: ±150 kata ≈ 1 menit).
+- **Tujuan & audiens** video, serta **durasi target** (menentukan jumlah scene: ±150 kata ≈ 1 menit). Apakah ada titik waktu yang harus tepat (timestamp)? Jika ya → bagian *Kontrol waktu*.
 - **Skrip**: sudah ada? Jika belum, tulis dari outline lalu minta user setujui *narasinya* dulu (revisi teks murah, revisi render mahal).
 - **Bahasa & suara**: default `edge` (gratis, perlu internet). Indonesia: `id-ID-ArdiNeural` (pria), `id-ID-GadisNeural` (wanita). Inggris: `en-US-AndrewNeural`, `en-US-AriaNeural`. Atau user punya rekaman/ElevenLabs → provider `files`.
 - **Brand**: logo (svg/png → `assets/`), warna aksen (hex), tema `dark` (default) atau `light`, nama brand.
@@ -113,6 +131,7 @@ Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `example
 ## Troubleshooting singkat
 - `edge-tts gagal`: tidak ada internet / diblokir → pakai `--provider files` (taruh `audio/<id>.mp3`) atau `espeak`. `--provider mock` hanya untuk uji alur (suara sintetis, bukan ucapan).
 - Kata dilafalkan salah → `meta.pronounce`, atau tulis ejaan fonetik di narasi (teks layar tetap benar karena terpisah).
+- `audio` menolak scene ("tidak muat di targetDuration") → pangkas narasi sesuai saran jumlah kata, atau naikkan target scene dan kurangi scene lain.
 - Cue terasa terlambat/terlalu awal → `meta.pacing.cueLead` (default 0.12; naikkan ke 0.2 agar visual lebih dulu).
 - Jeda antar scene terlalu panjang/pendek → `meta.pacing.lead` (0.5) / `tail` (0.7), atau per scene `pacing`.
 - Mau subtitle → `meta.captions: true` (otomatis menyisakan ruang bawah).

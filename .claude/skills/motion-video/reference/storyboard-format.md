@@ -22,6 +22,8 @@
 | `tts` | lihat bawah | Provider & suara |
 | `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |
 | `pacing` | `{lead:.5, tail:.7, cueLead:.12}` | Hening awal/akhir scene (dtk) & berapa dtk elemen muncul *sebelum* kata |
+| `targetDuration` | – | Target durasi **total** video (detik). Dicek di `audio` & `verify`; jumlah `targetDuration` scene harus sama |
+| `fit` | `{maxSpeed:1.25}` | Batas percepatan suara saat mengepaskan ke `targetDuration` scene |
 | `music`, `musicVolume` | –, `0.14` | File musik (di-loop, fade, otomatis *ducking* saat suara) |
 
 ### `meta.tts`
@@ -39,6 +41,7 @@
 | `layout` | salah satu dari tabel di bawah |
 | `narration` | teks TTS dengan penanda `[[cue]]`. Kosong + `hold` (dtk) = scene tanpa suara |
 | `chapter` | label kecil kiri-atas (tidak tampil di title/section/outro) |
+| `targetDuration` | Durasi scene **exact** (detik, dibulatkan ke frame). Suara dipercepat bila perlu, atau diberi hening bila kependekan. Tidak boleh bersama `hold` |
 | `chrome` | `false` untuk menyembunyikan label & logo scene itu |
 | `pacing` | override `lead/tail/cueLead` untuk scene ini |
 | `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |

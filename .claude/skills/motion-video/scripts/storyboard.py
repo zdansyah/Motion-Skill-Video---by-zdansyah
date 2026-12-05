@@ -101,7 +101,12 @@ def validate(sb, project):
         tokens, cues = parse_narration(sc.get("narration", ""))
         if not tokens and not sc.get("hold"):
             E("narration kosong dan tidak ada `hold` (detik)")
-        if len(tokens) > 110:
+        td = sc.get("targetDuration")
+        if td is not None and (not isinstance(td, (int, float)) or td < 3):
+            E("targetDuration harus angka detik ≥ 3")
+        if td and sc.get("hold"):
+            E("pakai salah satu: targetDuration atau hold")
+        if len(tokens) > 110 and not td:
             W(f"narasi {len(tokens)} kata (>110) — pecah jadi 2 scene agar visual tetap segar")
 
         hd = sc.get("headline") or sc.get("title") or ""

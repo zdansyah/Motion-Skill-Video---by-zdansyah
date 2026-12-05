@@ -101,6 +101,20 @@ for sc in tl["scenes"]:
     timings[k] = timings.get(k, 0) + 1
 print("    sumber timing kata:", ", ".join(f"{k}×{n}" for k, n in timings.items()))
 
+# ---- timing budget (targetDuration)
+tg = [sc for sc in tl["scenes"] if sc.get("target")]
+if tg or tl["meta"].get("targetDuration"):
+    badt = [f"[{sc['id']}] durasi {sc['duration']:.3f}s ≠ target {sc['target']}s" for sc in tg if abs(sc["duration"] - sc["target"]) > 1 / fps + 1e-6]
+    res(not badt, f"TIMING BUDGET {len(tg)} scene ber-target: durasi = targetDuration (exact ke frame)")
+    for x in badt:
+        print("      ", x)
+    fast = [f"[{sc['id']}] {sc['speed']:.2f}×" for sc in tg if sc.get("speed", 1) > 1.15]
+    if fast:
+        print("       ⚠ suara dipercepat >1.15×:", ", ".join(fast), "(pertimbangkan memangkas narasi)")
+    mt = tl["meta"].get("targetDuration")
+    if mt:
+        res(abs(total - mt) <= max(0.1, 0.01 * mt), "total video = target video", f"{total:.2f}s vs {mt}s")
+
 # ---- loudness
 if video and os.path.exists(video):
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", video, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
