@@ -6,6 +6,12 @@
 - [ ] Sumber timing: `boundaries`/`synthetic` (akurat) atau `anchored` (baik). Jika `estimated` → cue berjarak ≥ 0,6 dtk.
 - [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
 
+## A0. Gerbang keputusan
+- [ ] Subtitle sudah **ditanyakan** dan `meta.captions` sesuai jawaban (bukan tebakan).
+- [ ] Efek suara & musik sesuai jawaban user.
+- [ ] Harga/tanggal/syarat/nama/angka cocok dengan bahan user (tidak ada yang dikarang). Logo/nama bukan milik pihak lain.
+- [ ] Tidak ada layar statis > 9 dtk (peringatan `audio` nol).
+
 ## A2. Bila user menetapkan waktu
 - [ ] `plan` tidak menampilkan TERLALU PANJANG; jumlah `targetDuration` = target video.
 - [ ] Tidak ada scene dipercepat >1.15× tanpa alasan; tidak ada scene sepi >3 dtk.

@@ -17,7 +17,9 @@
 | `logo` | – | `assets/logo.svg|png` (transparan). Muncul kanan-atas & di title/outro |
 | `brand` | – | Teks pengganti logo |
 | `fps` | `30` | 24 / 25 / 30 / 60 |
-| `captions` | `false` | Subtitle dari timing kata; otomatis menyisakan ruang bawah |
+| `captions` | **wajib `true`/`false`** | Subtitle ucapan di bawah video. **Tanyakan user dulu**; `null`/kosong ditolak `validate`. `true` otomatis menyisakan ruang bawah |
+| `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
+| `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
 | `font` | Inter | `{"family":"X","files":{"400":"assets/x4.woff2","800":"assets/x8.woff2"}}` |
 | `tts` | lihat bawah | Provider & suara |
 | `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |

@@ -1,6 +1,6 @@
 ---
 name: motion-video
-description: Membuat video landscape panjang (1920×1080, 3–20+ menit) dari skrip/proyek menggunakan text-to-speech, dengan animasi yang menempel tepat pada kata yang diucapkan (tanpa drift), desain bersih-rapi-eye-catching, dan audit sinkron otomatis. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion", "video narasi", "video YouTube landscape", atau menyerahkan skrip/outline yang harus divisualkan dengan suara.
+description: Membuat video landscape (1920×1080, durasi pendek sampai 20+ menit) untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dari skrip/proyek memakai text-to-speech, dengan animasi yang menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi, dan audit sinkron otomatis. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan", "video narasi", "voice over", "video YouTube landscape", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
 ---
 
 # Motion Video — skrip → suara → animasi → MP4 landscape
@@ -32,7 +32,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** |
 | 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
 | 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
-| 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI` |
+| 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
 
 `all <proyek>` menjalankan 4→9 berurutan. Preview interaktif dengan audio: `serve <proyek>` → buka `http://localhost:8765`.
 
@@ -65,19 +65,47 @@ Dua jenis permintaan, keduanya ditangani agar hasil tidak gagal atau melar:
 
 Durasi scene hasil `targetDuration` **tepat ke frame**, sehingga titik waktu (mis. scene ke-3 mulai di 00:24.000) pasti sesuai permintaan. Jangan pernah memperpanjang video dengan menurunkan kecepatan suara atau mematikan fit; ubah teks atau target.
 
+## Gerbang keputusan — TANYAKAN dulu, jangan putuskan sendiri
+
+Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pakai `AskUserQuestion` bila tersedia; sertakan opsi "lewati, pakai rekomendasi"):
+
+1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, subtitle per frasa di bawah**.
+   - **Jangan pernah menyalakan subtitle/caption/transkrip di layar tanpa jawaban user.** `validate` menolak storyboard sampai `meta.captions` diisi `true`/`false` secara eksplisit (nilai awal proyek baru = `null`).
+   - Bila "Ya": `meta.captions: true` (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
+2. **Efek suara?** (pop saat elemen muncul + whoosh pergantian scene, tepat di waktu visual) → `meta.sfx`. Default **tidak** bila tidak dijawab.
+3. **Musik latar?** → `meta.music` (otomatis menurun saat ada suara). Default tidak.
+4. **Ada titik waktu yang harus pas?** (durasi total/per scene/timestamp) → bagian *Kontrol waktu*.
+
+Pertanyaan yang jawabannya sudah jelas dari permintaan user tidak perlu ditanyakan ulang.
+
 ## Intake (maks. satu pesan, lewati yang sudah diketahui)
 
 - **Tujuan & audiens** video, serta **durasi target** (menentukan jumlah scene: ±150 kata ≈ 1 menit). Apakah ada titik waktu yang harus tepat (timestamp)? Jika ya → bagian *Kontrol waktu*.
 - **Skrip**: sudah ada? Jika belum, tulis dari outline lalu minta user setujui *narasinya* dulu (revisi teks murah, revisi render mahal).
 - **Bahasa & suara**: default `edge` (gratis, perlu internet). Indonesia: `id-ID-ArdiNeural` (pria), `id-ID-GadisNeural` (wanita). Inggris: `en-US-AndrewNeural`, `en-US-AriaNeural`. Atau user punya rekaman/ElevenLabs → provider `files`.
 - **Brand**: logo (svg/png → `assets/`), warna aksen (hex), tema `dark` (default) atau `light`, nama brand.
-- Musik latar (opsional, `meta.music`, otomatis menurun saat ada suara).
+- **Baca bahan user dulu** (website, proyek, logo, foto, brosur): pakai warna, nama, dan aset aslinya. **Harga, tanggal, syarat, nama, angka diambil dari bahan user — jangan dikarang.** Jika belum ada, tulis placeholder jelas dan tandai di laporan.
+- Jangan memakai nama/logo merek pihak lain sehingga tampak seperti akun/produk resminya.
 
 Bila user tidak menjawab: pakai default (dark, aksen `#5B8CFF`/`#2DD4BF`, suara Ardi, tanpa musik) dan sebutkan di laporan.
 
 ## Menulis storyboard
 
 Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `examples/demo/storyboard.json`.
+
+### Naskah dulu, tunggu persetujuan
+Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bukti/cara → ajakan**. Hook harus terasa di ~5 detik pertama (janji nilai, pertanyaan tajam, atau angka mengejutkan); tawarkan 3 pilihan hook bila user ingin lebih menarik. Tunjukkan naskah (`build.py script <proyek>` menghasilkan `out/naskah.txt`, `--elevenlabs` menambah tag `<break>`), **tunggu disetujui**, baru storyboard/render. Untuk suara non-edge (ElevenLabs/rekaman sendiri) simpan per scene sebagai `audio/<id>.mp3` dan pakai provider `files`.
+
+### Pola scene menurut topik
+| Topik | Urutan layout yang bagus |
+|---|---|
+| Edukasi/tutorial | `title` → `bullets` (agenda) → [`section` → `steps`/`split` → `stats`] ×bab → recap `bullets` → `outro` |
+| Promo produk/jasa | `title` (hook) → `bullets` (masalah) → `split` (produk: image) → `stats`/`bars` (bukti) → `compare` (vs alternatif) → `outro` (satu ajakan + kontak) |
+| Aplikasi/software | `title` → `steps` (cara pakai 1-2-3) → `split` code/image → `timeline` (roadmap) → `outro` |
+| Acara/pengumuman | `title` → `stats` (tanggal, lokasi, kuota) → `timeline` (rundown) → `bullets` (syarat) → `outro` (daftar) |
+| Company profile | `title` → `quote` (visi) → `stats` (angka perusahaan) → `timeline` (sejarah) → `bullets` (layanan) → `outro` |
+
+**Irama visual:** layar tidak boleh statis lama. Beri cue elemen baru minimal tiap ±4–6 dtk; `audio` memperingatkan bila ada jeda >9 dtk (`meta.maxStaticGap`).
 
 ### Narasi (untuk telinga, bukan mata)
 - Kalimat pendek (≤ 22 kata), satu gagasan per kalimat. Tulis seperti bicara.
@@ -126,7 +154,7 @@ Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `example
 2. `lint` harus bersih. Jika ada ✗: ringkas teks / kurangi item / pecah scene, **bukan** mengecilkan font atau mematikan lint.
 3. `stills` → **Read** setiap `sheet_N.png`. Periksa dengan `reference/qa-checklist.md` (teks terpotong, kesalahan ketik, ikon tak relevan, ruang kosong janggal).
 4. `render`. Laporan `VERIFIKASI` harus **LOLOS**: resolusi, jumlah frame, durasi audio = video (< 1 frame), SYNC AUDIT (onset suara tiap scene vs jadwal animasi), loudness ≈ −16 LUFS.
-5. Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.
+5. **Jujur soal yang belum diperiksa** (mis. "video belum saya tonton utuh; saya cek contact sheet + audit otomatis"). Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.
 
 ## Troubleshooting singkat
 - `edge-tts gagal`: tidak ada internet / diblokir → pakai `--provider files` (taruh `audio/<id>.mp3`) atau `espeak`. `--provider mock` hanya untuk uji alur (suara sintetis, bukan ucapan).

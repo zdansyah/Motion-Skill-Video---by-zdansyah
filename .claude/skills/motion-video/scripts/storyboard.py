@@ -79,6 +79,12 @@ def validate(sb, project):
     scenes = sb.get("scenes", [])
     if not scenes:
         errs.append("storyboard tidak punya scene")
+    if not isinstance(meta.get("captions"), bool):
+        errs.append("meta.captions belum diputuskan. TANYAKAN user: \"Mau pakai subtitle (teks ucapan) di video?\" "
+                    "lalu isi true/false. Jangan menyalakan subtitle tanpa persetujuan user.")
+    for k in ("sfx",):
+        if k in meta and not isinstance(meta[k], bool):
+            errs.append(f"meta.{k} harus true/false")
     if meta.get("fps", 30) not in (24, 25, 30, 60):
         errs.append("meta.fps harus 24/25/30/60")
     for k in ("logo", "music"):

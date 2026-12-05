@@ -4,6 +4,7 @@
   build.py doctor   .                 cek alat yang dibutuhkan (ffmpeg, node, playwright, edge-tts, font)
   build.py init     <project>         scaffold proyek baru
   build.py validate <project>         cek storyboard (cepat, tanpa render)
+  build.py script   <project>         ekspor naskah bersih → out/naskah.txt (--elevenlabs: + tag <break>)
   build.py plan     <project>         anggaran waktu: perkiraan durasi & jumlah kata vs targetDuration (sebelum TTS)
   build.py audio    <project>         TTS + timeline.json + master audio
   build.py lint     <project>         cek layout di browser (overflow / tabrakan / safe area)
@@ -26,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import storyboard as SB  # noqa: E402
 import tts as TTS  # noqa: E402
+import sfx as SFX  # noqa: E402
 
 SKILL = os.path.dirname(HERE)
 SR = 48000
@@ -123,6 +125,27 @@ def cmd_plan(a):
         say(f"⚠ selisih {tot-mt:+.0f}s dari target. Beri `targetDuration` per scene yang jumlahnya {mt}s, atau pangkas/tambah narasi.")
 
 
+# ----------------------------------------------------------------- script (naskah bersih)
+def cmd_script(a):
+    """Ekspor naskah suara tanpa penanda [[cue]] → out/naskah.txt (siap tempel ke ElevenLabs/perekam suara).
+    --elevenlabs menambah <break time="0.4s" /> setelah tiap kalimat."""
+    import re
+    sb = SB.load(a.project)
+    os.makedirs(os.path.join(a.project, "out"), exist_ok=True)
+    lines = []
+    for sc in sb["scenes"]:
+        tokens, _ = SB.parse_narration(sc.get("narration", ""))
+        if not tokens:
+            continue
+        text = " ".join(tokens)
+        if a.elevenlabs:
+            text = re.sub(r"([.!?…])\s+", r'\1 <break time="0.4s" /> ', text)
+        lines.append(f"# {sc['id']}" + (f" — {sc['chapter']}" if sc.get("chapter") else "") + f"  ({len(tokens)} kata)\n{text}\n")
+    out = os.path.join(a.project, "out", "naskah.txt")
+    open(out, "w", encoding="utf-8").write("\n".join(lines))
+    say(f"naskah → {out}  — untuk suara sendiri: simpan tiap scene sebagai audio/<id>.mp3 lalu pakai tts.provider = \"files\"")
+
+
 # ----------------------------------------------------------------- init
 def cmd_init(a):
     p = a.project
@@ -132,7 +155,10 @@ def cmd_init(a):
     if os.path.exists(f):
         sys.exit(f"{f} sudah ada")
     demo = json.load(open(os.path.join(SKILL, "examples", "demo", "storyboard.json"), encoding="utf-8"))
-    sb = {"meta": demo["meta"], "scenes": demo["scenes"][:2]}
+    meta = dict(demo["meta"])
+    meta["captions"] = None  # WAJIB diputuskan setelah bertanya ke user (true/false)
+    sb = {"meta": meta, "scenes": demo["scenes"][:2]}
+    shutil.copy(os.path.join(SKILL, "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))  # placeholder, ganti logo user
     json.dump(sb, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     say(f"proyek dibuat di {p}  — edit storyboard.json lalu jalankan: build.py all {p}")
 
@@ -259,6 +285,13 @@ def cmd_audio(a):
         late = [x for x, _ in ats if x is not None and x > dur - 0.9]
         if late:
             print(f"  ⚠ [{sc['id']}] ada cue di {max(late):.2f}s, terlalu dekat akhir scene ({dur:.2f}s)", flush=True)
+        if tokens:  # layar statis terlalu lama = penonton bosan
+            ev = sorted([sp["lead"]] + [v for v in ctime.values()] + [sp["lead"] + adur])
+            gap = max((y - x for x, y in zip(ev, ev[1:])), default=0)
+            lim = float(meta.get("maxStaticGap", 9))
+            if gap > lim:
+                x = max(ev[i] for i in range(len(ev) - 1) if ev[i + 1] - ev[i] == gap)
+                print(f"  ⚠ [{sc['id']}] layar statis {gap:.1f}s (mulai {x:.1f}s) — tambah [[cue]] elemen baru atau pecah scene", flush=True)
         out.append(S)
 
         # audio scene final: lead (hening) + suara + tail, panjang PERSIS = dur
@@ -288,19 +321,33 @@ def cmd_audio(a):
     if abs(vd - total) > 1 / fps:
         sys.exit(f"BUG sinkronisasi: voice.wav {vd:.3f}s ≠ total timeline {total:.3f}s")
 
-    # mix musik (opsional, auto-ducking) + loudness → AAC
+    # mix: suara + musik (auto-ducking, opsional) + efek suara (opsional) + loudness → AAC
     final_a = os.path.join(b, "audio_final.m4a")
     af = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
-    if meta.get("music"):
-        mv = float(meta.get("musicVolume", 0.14))
-        fade = f"afade=t=in:d=2,afade=t=out:st={max(0,total-3):.3f}:d=3"
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-stream_loop", "-1", "-i", os.path.join(a.project, meta["music"]),
-               "-filter_complex",
-               f"[0:a]asplit=2[v][sc];[1:a]volume={mv},{fade}[m];[m][sc]sidechaincompress=threshold=0.04:ratio=10:attack=30:release=500[d];"
-               f"[v][d]amix=inputs=2:duration=first:normalize=0,{af}[a]",
-               "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
-    else:
+    sfx_path = None
+    if meta.get("sfx"):
+        sfx_path = os.path.join(b, "sfx.wav")
+        n_ev = SFX.build(sfx_path, total, out, P["cueLead"])
+        say(f"sfx: {n_ev} efek (pop saat elemen muncul, whoosh saat ganti scene) tepat di waktu visual")
+    if not meta.get("music") and not sfx_path:
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
+    else:
+        cmd, fc, mixl, k = ["ffmpeg", "-y", "-v", "error", "-i", voice], "", ["[v]"], 1
+        if meta.get("music"):
+            mv = float(meta.get("musicVolume", 0.14))
+            fade = f"afade=t=in:d=2,afade=t=out:st={max(0,total-3):.3f}:d=3"
+            cmd += ["-stream_loop", "-1", "-i", os.path.join(a.project, meta["music"])]
+            fc += f"[0:a]asplit=2[v][sc];[{k}:a]volume={mv},{fade}[m];[m][sc]sidechaincompress=threshold=0.04:ratio=10:attack=30:release=500[d];"
+            mixl.append("[d]")
+            k += 1
+        else:
+            fc += "[0:a]anull[v];"
+        if sfx_path:
+            cmd += ["-i", sfx_path]
+            fc += f"[{k}:a]volume={float(meta.get('sfxVolume', 0.6))}[x];"
+            mixl.append("[x]")
+        fc += "".join(mixl) + f"amix=inputs={len(mixl)}:duration=first:normalize=0,{af}[a]"
+        cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
     tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "accent2", "logo", "brand", "captions", "font", "targetDuration")},
@@ -377,6 +424,12 @@ def cmd_render(a, preview=False):
     node(args)
     slug = "".join(c if c.isalnum() else "-" for c in (tl["meta"].get("title") or "video").lower()).strip("-")[:48] or "video"
     final = os.path.join(a.project, "out", ("preview" if preview else slug) + ".mp4")
+    if not preview and os.path.exists(final):  # simpan versi lama sebelum menimpa
+        arc = os.path.join(a.project, "out", "archive")
+        os.makedirs(arc, exist_ok=True)
+        stamp = __import__("time").strftime("%Y%m%d-%H%M%S", __import__("time").localtime(os.path.getmtime(final)))
+        shutil.move(final, os.path.join(arc, f"{slug}-{stamp}.mp4"))
+        say(f"versi lama diarsipkan → out/archive/{slug}-{stamp}.mp4")
     sh(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", os.path.join(b, "audio_final.m4a"), "-map", "0:v", "-map", "1:a",
         "-c:v", "copy", "-c:a", "copy", "-t", f"{tl['total']:.6f}", "-movflags", "+faststart", final])
     say(f"\nselesai → {final}")
@@ -400,15 +453,16 @@ def cmd_serve(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["doctor", "plan", "init", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
+    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
     ap.add_argument("project")
     ap.add_argument("--provider", help="override meta.tts.provider (edge|files|espeak|mock)")
     ap.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
     ap.add_argument("--png", action="store_true", help="frame PNG (lossless, lebih lambat)")
     ap.add_argument("--skip-lint", action="store_true")
+    ap.add_argument("--elevenlabs", action="store_true", help="script: sisipkan tag <break> tiap kalimat")
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
-    {"doctor": cmd_doctor, "plan": cmd_plan, "init": cmd_init, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
+    {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
      "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve}[a.cmd](a)
 
 

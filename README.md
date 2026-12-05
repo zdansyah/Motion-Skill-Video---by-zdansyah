@@ -16,6 +16,11 @@ python3 $S serve video-saya                 # preview interaktif dengan audio
 ```
 Butuh: `ffmpeg`, `node` + `playwright` (chromium), `python3`, `edge-tts` (`pip install edge-tts`, perlu internet) atau audio sendiri (`provider: files`).
 
+## Pasang global (semua proyek)
+```bash
+bash .claude/skills/motion-video/scripts/install_global.sh   # → ~/.claude/skills/motion-video
+```
+
 ## Kenapa tidak drift
 Durasi scene diukur dari audio TTS; semua animasi dihitung dari satu fungsi `seek(t)` dan dirender frame-demi-frame; audio master disusun per-sampel. `verify.py` mengaudit onset suara tiap scene terhadap jadwal animasi.
 
