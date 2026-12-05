@@ -2,7 +2,7 @@
 """verify.py <project> [video.mp4]  — audit hasil akhir. Exit 1 bila ada yang tidak lolos.
 
 Cek:
-  1. resolusi 1920x1080, fps, jumlah frame = timeline
+  1. resolusi sesuai format (1920x1080 landscape / 1080x1920 portrait), fps, jumlah frame = timeline
   2. durasi audio == durasi video (selisih < 1 frame)
   3. SYNC AUDIT: onset & akhir suara tiap scene di voice.wav vs jadwal timeline (waktu yang dipakai animasi)
   4. hening di lead-in tiap scene (tidak ada suara bocor dari scene sebelumnya)
@@ -43,8 +43,9 @@ if video and os.path.exists(video):
     v = probe(video, "v:0", "width,height,r_frame_rate,nb_frames,duration,codec_name")
     a = probe(video, "a:0", "duration,codec_name,sample_rate")
     num, den = map(int, v["r_frame_rate"].split("/"))
-    want = (960, 540) if os.path.basename(video).startswith("preview") else (1920, 1080)
-    res((v["width"], v["height"]) == want, f"resolusi landscape {want[0]}x{want[1]}", f"{v['width']}x{v['height']}")
+    full = (tl.get("width", 1920), tl.get("height", 1080))
+    want = (full[0] // 2, full[1] // 2) if os.path.basename(video).startswith("preview") else full
+    res((v["width"], v["height"]) == want, f"resolusi {tl.get('format') or 'landscape'} {want[0]}x{want[1]}", f"{v['width']}x{v['height']}")
     res(abs(num / den - fps) < 0.01, f"fps {fps}", f"{num/den:.3f}")
     nb = int(v.get("nb_frames") or round(float(v["duration"]) * fps))
     res(nb == tl["frames"], "jumlah frame = timeline", f"{nb} vs {tl['frames']}")

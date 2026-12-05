@@ -1,11 +1,11 @@
 ---
 name: motion-video
-description: Membuat video landscape (1920×1080, durasi pendek sampai 20+ menit) untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dari skrip/proyek memakai text-to-speech, dengan animasi yang menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi, dan audit sinkron otomatis. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan", "video narasi", "voice over", "video YouTube landscape", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
+description: Membuat video animasi bernarasi untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dalam format LANDSCAPE 16:9 (1920×1080, YouTube/presentasi) atau PORTRAIT 9:16 (1080×1920, TikTok/Reels/Shorts/Status), dari skrip/proyek memakai text-to-speech. Animasi menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi, audit sinkron otomatis. Selalu menanyakan format (portrait/landscape) dan subtitle sebelum membuat. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan/TikTok/Reels/Shorts/YouTube", "voice over", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
 ---
 
-# Motion Video — skrip → suara → animasi → MP4 landscape
+# Motion Video — skrip → suara → animasi → MP4 (landscape / portrait)
 
-Skill ini mengubah skrip menjadi video **landscape 1920×1080** yang suaranya, animasinya, dan durasinya **selalu sinkron**.
+Skill ini mengubah skrip menjadi video **landscape 1920×1080** atau **portrait 1080×1920** yang suaranya, animasinya, dan durasinya **selalu sinkron**.
 Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-frame, bukan rekam layar).
 
 ## Lima prinsip (tidak boleh dilanggar)
@@ -40,10 +40,29 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 
 Kecepatan render terukur ±1× durasi video di 4 core (36 dtk video ≈ 29 dtk render di 1080p); video 10 menit ≈ 10–15 menit. Jalankan di background untuk video panjang dan beri tahu user. Render ulang scene yang tidak berubah tidak perlu TTS ulang (cache per teks+suara).
 
+## Panduan format
+
+| | Landscape 16:9 | Portrait 9:16 |
+|---|---|---|
+| Ukuran | 1920×1080 | 1080×1920 |
+| Cocok untuk | YouTube, presentasi, webinar, website | TikTok, Reels, Shorts, Status, Story |
+| Durasi umum | 2–20+ menit | 15–90 detik (maks ±3 menit) |
+| Scene | 15–45 dtk, 40–110 kata | **5–12 dtk, 15–35 kata** |
+| Hook | ≤ 15 dtk | **1–3 detik pertama** harus menarik |
+| Jeda `lead`/`tail` | 0.5 / 0.7 dtk | 0.35 / 0.5 dtk (otomatis) |
+| Layar statis maks | 9 dtk | **5 dtk** (otomatis) |
+| Zona aman | samping 120, atas 120, bawah 96 | samping 72, **atas 200 & bawah 260 kosong** (UI platform); 470 bila subtitle |
+| Tata letak | 2 kolom (teks kiri, visual kanan), baris horizontal | **1 kolom bertumpuk**, timeline vertikal, kartu langkah berbaris |
+| Teks minimum | 30px | **36px** (layar ponsel kecil) |
+| Batas teks | lihat storyboard-format.md | lebih ketat: headline ≤ 52, title ≤ 40, text item ≤ 90 |
+
+Portrait: satu gagasan per scene, kalimat sangat pendek, angka besar, ajakan (simpan/ikuti/bagikan) di scene terakhir. Subtitle (bila disetujui user) sangat disarankan di portrait karena banyak ditonton tanpa suara — tawarkan, tetap tanyakan.
+
 ## Tentukan cakupan dulu
 | Permintaan | Lakukan |
 |---|---|
-| Video baru dari skrip | Seluruh alur 0→9 |
+| Video baru dari skrip | Gerbang keputusan (format dulu!) → alur 0→9 |
+| Versi portrait/landscape dari video yang sudah ada | Salin proyek, ubah `meta.format`, **tulis ulang** narasi/teks sesuai panduan format, ulangi `validate` → `audio` → `lint` |
 | Ubah teks/angka/satu scene | Edit `storyboard.json` → `audio` (hanya scene berubah yang di-TTS) → `lint` → `stills` → `render` |
 | Ganti suara/tema/warna | Ubah `meta` → `audio` (suara baru di-cache ulang) → `stills` → `render` |
 | Revisi skrip besar | Setujui narasi dulu, baru storyboard; jangan render sebelum narasi final |
@@ -69,6 +88,10 @@ Durasi scene hasil `targetDuration` **tepat ke frame**, sehingga titik waktu (mi
 
 Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pakai `AskUserQuestion` bila tersedia; sertakan opsi "lewati, pakai rekomendasi"):
 
+0. **Format video?** (PERTANYAAN PERTAMA, wajib) — *"Video ini untuk di mana — landscape (YouTube, presentasi, website) atau portrait (TikTok, Reels, Shorts, Status WA)?"* Opsi: **Landscape 16:9 · 1920×1080** / **Portrait 9:16 · 1080×1920**.
+   - Jangan menebak dari topik. `validate` menolak storyboard sampai `meta.format` diisi `"landscape"` atau `"portrait"` (nilai awal proyek baru = `null`).
+   - Bila user menyebut platform, cukup konfirmasi: YouTube/presentasi/webinar/website → landscape; TikTok/Reels/Shorts/Status/Story → portrait.
+   - Format menentukan ritme, bukan hanya ukuran — lihat *Panduan format* di bawah. Video yang sama untuk dua platform = dua storyboard terpisah (teks & ritme berbeda), bukan sekadar di-crop.
 1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, subtitle per frasa di bawah**.
    - **Jangan pernah menyalakan subtitle/caption/transkrip di layar tanpa jawaban user.** `validate` menolak storyboard sampai `meta.captions` diisi `true`/`false` secara eksplisit (nilai awal proyek baru = `null`).
    - Bila "Ya": `meta.captions: true` (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
@@ -117,6 +140,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 `title` (hook ≤ 15 dtk, janji nilai) → agenda singkat (`bullets`/`steps`) → per bab: `section` + 2–4 scene isi → bagian bukti (`stats`/`bars`/`compare`) → `quote` atau recap (`bullets`) → `outro` (satu ajakan). Beri `chapter` pada tiap scene (label kecil di kiri-atas + progress bar).
 
 ### Pilih layout menurut isi
+(Batas karakter di tabel = landscape; portrait lebih ketat dan dijaga `validate`.)
 | Isi | Layout | Batas |
 |---|---|---|
 | Pembuka / penutup | `title` / `outro` | title ≤ 44 kar., outro ≤ 3 chip |

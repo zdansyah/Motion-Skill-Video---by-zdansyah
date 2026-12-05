@@ -10,7 +10,8 @@ const RENDER = Q.has('render');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const easeOut = p => 1 - Math.pow(1 - p, 3);
 
-let TL, ICONS, M, stage, scenes = [], chromeEls = {}, capChunks = [], capEl;
+let TL, ICONS, M, stage, scenes = [], chromeEls = {}, capChunks = [], capEl, PORTRAIT = false;
+const cols = (g, n) => { if (!PORTRAIT) g.style.gridTemplateColumns = `repeat(${n},1fr)`; };
 
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const rich = s => esc(s).replace(/\*([^*]+)\*/g, '<span class="hl">$1</span>');
@@ -21,6 +22,7 @@ const asset = p => '/project/' + String(p).replace(/^\/+/, '');
 
 /* ---------- animation vocabulary (hanya ini yang dipakai: konsisten) ---------- */
 const KF = {
+  growy: [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }],
   rise:  [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'translateY(0)' }],
   fade:  [{ opacity: 0 }, { opacity: 1 }],
   pop:   [{ opacity: 0, transform: 'scale(.72)' }, { opacity: 1, transform: 'scale(1)' }],
@@ -30,6 +32,7 @@ const KF = {
   word:  [{ transform: 'translateY(115%)' }, { transform: 'translateY(0)' }],
 };
 const EASE = {
+  growy: 'cubic-bezier(.3,.7,.2,1)',
   rise: 'cubic-bezier(.2,.8,.2,1)', fade: 'ease-out', pop: 'cubic-bezier(.34,1.45,.64,1)',
   left: 'cubic-bezier(.2,.8,.2,1)', right: 'cubic-bezier(.2,.8,.2,1)',
   growx: 'cubic-bezier(.3,.7,.2,1)', word: 'cubic-bezier(.2,.9,.2,1)',
@@ -47,15 +50,20 @@ function tick(S, at, dur, fn) {
   S.lastEnd = Math.max(S.lastEnd, at + dur);
 }
 function words(S, el, text, at, step = 0.07) {
-  let i = 0;
+  let i = 0, last = null, lastSp = null;
   const parts = [...String(text).matchAll(/\*([^*]+)\*|([^*]+)/g)];
   for (const m of parts) {
-    const hl = !!m[1];
-    for (const w of (m[1] || m[2]).split(/\s+/).filter(Boolean)) {
+    const hl = !!m[1], raw = m[1] || m[2];
+    const toks = raw.split(/\s+/).filter(Boolean);
+    toks.forEach((w, k) => {
+      // tanda baca yang menempel langsung setelah kata tersorot ("*kata*,") ikut kata itu, bukan kata baru
+      if (k === 0 && !hl && last && /^\S/.test(raw) && /^[.,;:!?…)"”]+$/.test(w)) { last.textContent += w; return; }
       const o = h('span', 'w'); const n = h('span', 'wi' + (hl ? ' hl' : ''), esc(w));
-      o.appendChild(n); el.appendChild(o); el.appendChild(document.createTextNode(' '));
-      R(S, n, 'word', at + i * step, 0.7); i++;
-    }
+      o.appendChild(n); el.appendChild(o);
+      if (lastSp && k === 0 && last && !/^\s/.test(raw) && hl) { /* sorot menempel ke kata sebelumnya */ }
+      lastSp = document.createTextNode(' '); el.appendChild(lastSp);
+      R(S, n, 'word', at + i * step, 0.7); i++; last = n;
+    });
   }
 }
 const A = (v, dflt) => (typeof v === 'number' ? v : dflt);
@@ -126,7 +134,7 @@ L.bullets = (S, d, root) => {
 L.steps = (S, d, root) => {
   const page = h('div', 'page'); head(S, d, page);
   const body = h('div', 'body'); const g = h('div', 'steps'); const n = (d.items || []).length;
-  g.style.gridTemplateColumns = `repeat(${n},1fr)`;
+  cols(g, n);
   (d.items || []).forEach((it, i) => {
     const c = h('div', 'step surface blk', `<div class="no t">${i + 1}</div><div class="ct t">${esc(it.title)}</div>${it.text ? `<div class="cx t">${esc(it.text)}</div>` : ''}`);
     if (i > 0) c.appendChild(h('div', 'join', icon('arrow')));
@@ -138,7 +146,7 @@ L.steps = (S, d, root) => {
 L.stats = (S, d, root) => {
   const page = h('div', 'page'); head(S, d, page);
   const body = h('div', 'body'); const g = h('div', 'stats'); const n = (d.items || []).length;
-  g.style.gridTemplateColumns = `repeat(${n},1fr)`; g.dataset.n = n;
+  cols(g, n); g.dataset.n = n;
   (d.items || []).forEach(it => {
     const dec = it.decimals || 0;
     const v = h('div', 'val t hl', ''); const pre = it.prefix || '', suf = it.suffix || '';
@@ -174,9 +182,8 @@ L.split = (S, d, root) => {
     (v.lines || []).forEach((ln, i) => { const e = h('div', 'ln t', esc(ln) || ' '); panel.appendChild(e); R(S, e, 'fade', base + i * 0.28, 0.35); });
   } else {
     panel = h('div', 'panel icon blk'); panel.appendChild(h('div', 'big', icon(v.icon || 'sparkles')));
-    const pos = [[44, 48], [572, 56], [60, 460], [560, 470]];
     (v.icons || []).slice(0, 4).forEach((n, i) => {
-      const s = h('div', 'sat', icon(n)); s.style.left = pos[i][0] + 'px'; s.style.top = pos[i][1] + 'px';
+      const s = h('div', 'sat s' + i, icon(n));
       panel.appendChild(s); R(S, s, 'pop', A(v.at, 1) + 0.2 + i * 0.25, 0.6);
     });
   }
@@ -208,9 +215,10 @@ L.quote = (S, d, root) => {
 };
 
 L.timeline = (S, d, root) => {
+  if (PORTRAIT) return timelineV(S, d, root);
   const page = h('div', 'page'); head(S, d, page);
   const body = h('div', 'body'); const g = h('div', 'tl'); const items = d.items || [], n = items.length;
-  g.style.gridTemplateColumns = `repeat(${n},1fr)`;
+  cols(g, n);
   items.forEach((it, i) => {
     const c = h('div', 'it blk');
     const when = h('div', 'when t', esc(it.label || '')); const rail = h('div', 'rail');
@@ -227,6 +235,24 @@ L.timeline = (S, d, root) => {
   });
   body.appendChild(g); page.appendChild(body); root.appendChild(page);
 };
+
+function timelineV(S, d, root) {
+  const page = h('div', 'page'); head(S, d, page);
+  const body = h('div', 'body'); const g = h('div', 'tlv'); const items = d.items || [], n = items.length;
+  items.forEach((it, i) => {
+    const row = h('div', 'itv blk');
+    const rail = h('div', 'rail'); const node = h('div', 'node'); rail.appendChild(node);
+    let seg = null; if (i < n - 1) { seg = h('div', 'seg'); rail.appendChild(seg); }
+    const c = h('div', 'cnt');
+    c.append(h('div', 'when t', esc(it.label || '')), h('div', 'ct t', esc(it.title)));
+    if (it.text) c.appendChild(h('div', 'cx t', esc(it.text)));
+    row.append(rail, c); g.appendChild(row);
+    const at = A(it.at, 1);
+    R(S, node, 'pop', at, 0.5); R(S, c, 'rise', at + 0.05, 0.6);
+    if (seg) { const nx = A(items[i + 1].at, at + 1); R(S, seg, 'growy', Math.max(at + 0.3, nx - 0.5), 0.5); }
+  });
+  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+}
 
 L.bars = (S, d, root) => {
   const page = h('div', 'page'); head(S, d, page);
@@ -323,8 +349,10 @@ window.settleTimes = () => scenes.map(S => ({ id: S.d.id, t: S.start + clamp(S.l
 /* ---------- lint layout (dipanggil render.mjs lint) ---------- */
 window.lint = () => {
   const out = [];
-  const bot = M.captions ? 1080 - 190 : 1080 - 80;
-  const SAFE = { l: 120, r: 1800, t: 96, b: bot };
+  const cs0 = getComputedStyle(stage), W = TL.width, H = TL.height;
+  const px = v => parseFloat(cs0.getPropertyValue(v));
+  const SAFE = { l: px('--pad-x'), r: W - px('--pad-x'), t: px('--pad-top') - 32, b: H - px('--pad-bot') + 16 };
+  const MINFS = PORTRAIT ? 36 : 30;
   for (const S of scenes) {
     const upTo = clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45);
     seek(S.start + upTo);
@@ -344,7 +372,7 @@ window.lint = () => {
     }
     for (const t of S.el.querySelectorAll('.t')) {
       const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize);
-      if (fs < 30) add('font', `teks "${t.textContent.slice(0, 30)}" ${fs}px < 30px`);
+      if (fs < MINFS) add('font', `teks "${t.textContent.slice(0, 30)}" ${fs}px < ${MINFS}px`);
       if (t.scrollWidth > t.clientWidth + 6 && cs.display !== 'inline' && cs.overflow !== 'hidden') add('overflow', `teks meluap: "${t.textContent.slice(0, 30)}"`);
     }
     for (const e of S.el.querySelectorAll('*')) {
@@ -354,7 +382,7 @@ window.lint = () => {
     }
     for (const hd of S.el.querySelectorAll('.hd')) {
       const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
-      const max = hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2;
+      const max = PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2);
       if (lines > max) add('headline', `headline ${lines} baris (maks ${max}): "${hd.textContent.slice(0, 40)}"`);
     }
   }
@@ -368,6 +396,9 @@ window.lint = () => {
     fetch('/icons.json').then(r => r.json()),
   ]);
   M = TL.meta; stage = document.getElementById('stage');
+  PORTRAIT = TL.height > TL.width;
+  stage.style.width = TL.width + 'px'; stage.style.height = TL.height + 'px';
+  if (PORTRAIT) stage.classList.add('portrait');
   if (M.theme === 'light') stage.classList.add('light');
   if (M.captions) stage.classList.add('caps');
   if (M.accent) stage.style.setProperty('--accent', M.accent);
@@ -387,7 +418,7 @@ window.lint = () => {
 
 /* ---------- preview player (buka di browser: audio + scrubber) ---------- */
 function preview() {
-  const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${s})`; stage.style.left = (innerWidth - 1920 * s) / 2 + 'px'; stage.style.top = (innerHeight - 1080 * s) / 2 + 'px'; };
+  const fit = () => { const s = Math.min(innerWidth / TL.width, innerHeight / TL.height); stage.style.transform = `scale(${s})`; stage.style.left = (innerWidth - TL.width * s) / 2 + 'px'; stage.style.top = (innerHeight - TL.height * s) / 2 + 'px'; };
   fit(); addEventListener('resize', fit);
   const ui = document.getElementById('ui'); ui.hidden = false;
   Object.assign(ui.style, { position: 'fixed', left: '16px', right: '16px', bottom: '12px', display: 'flex', gap: '12px', alignItems: 'center', zIndex: 99, color: '#fff', font: '14px system-ui' });

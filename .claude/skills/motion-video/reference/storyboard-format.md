@@ -11,6 +11,7 @@
 | Kunci | Default | Keterangan |
 |---|---|---|
 | `title` | – | Judul video; jadi nama file `out/<judul>.mp4` |
+| `format` | **wajib** | `"landscape"` (1920×1080) atau `"portrait"` (1080×1920). **Tanyakan user dulu**; kosong/`null` ditolak `validate` |
 | `lang` | `id-ID` | Lokal pemformatan angka (`1.250` vs `1,250`) |
 | `theme` | `dark` | `dark` \| `light` |
 | `accent` | `#5B8CFF` | Satu-satunya warna aksen (hex). Pilih dari logo/brand. Kontras ≥ 4.5:1 terhadap latar. (`accent2` diabaikan; desain flat) |
@@ -51,7 +52,9 @@
 Kunci berakhiran `Cue` (mis. `subtitleCue`) atau objek berisi `"cue":"x"` mengikat elemen ke penanda `[[x]]`.
 
 ## Layout
-Batas karakter di-*enforce* `validate`; lint browser memverifikasi hasil akhirnya.
+Batas karakter di-*enforce* `validate`; lint browser memverifikasi hasil akhirnya. Angka di bawah = **landscape**.
+
+**Portrait** (`meta.format: "portrait"`) memakai semua layout yang sama dalam satu kolom, dengan batas lebih ketat: headline ≤ 52, title (title/outro) ≤ 40, subtitle ≤ 90, lede ≤ 110, `steps`/`timeline` title ≤ 34 & text ≤ 90, `timeline` 3–4 item (vertikal), `split` ≤ 3 poin, `compare` 2–3 poin/sisi, `quote` ≤ 110, `stats` nilai ≤ 8 karakter. Teks minimum 36px dan zona aman atas 200/bawah 260 dijaga `lint`.
 
 ### `title` / `outro`
 `title` (≤ 44, `*sorot*`), `subtitle` (≤ 110, `subtitleCue`), `eyebrow`, `icon` (ikon pada kartu orbit).

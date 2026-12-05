@@ -1,0 +1,238 @@
+{
+  "meta": {
+    "title": "Tips Hemat Listrik",
+    "lang": "id-ID",
+    "format": "portrait",
+    "theme": "dark",
+    "accent": "#22C55E",
+    "brand": "Tips Rumah",
+    "fps": 30,
+    "captions": false,
+    "tts": {
+      "provider": "edge",
+      "voice": "id-ID-ArdiNeural",
+      "rate": "+5%"
+    }
+  },
+  "scenes": [
+    {
+      "id": "p01",
+      "layout": "title",
+      "eyebrow": "Tips rumah",
+      "title": "Hemat *Listrik* Mulai Hari Ini",
+      "subtitle": "Tiga kebiasaan kecil, tagihan lebih ringan.",
+      "subtitleCue": "sub",
+      "icon": "zap",
+      "narration": "Tagihan listrik bulan ini bikin kaget? [[sub]] Tiga kebiasaan kecil ini bisa membuatnya turun, mulai hari ini."
+    },
+    {
+      "id": "p02",
+      "layout": "bullets",
+      "chapter": "Kebiasaan",
+      "headline": "Tiga kebiasaan *hemat*",
+      "lede": "Mudah, gratis, langsung terasa.",
+      "items": [
+        {
+          "icon": "zap",
+          "title": "Cabut charger",
+          "text": "Charger menyala tetap menyedot daya.",
+          "cue": "a"
+        },
+        {
+          "icon": "bulb",
+          "title": "Pakai lampu LED",
+          "text": "Hemat sampai delapan puluh persen.",
+          "cue": "b"
+        },
+        {
+          "icon": "clock",
+          "title": "Atur jam AC",
+          "text": "Naikkan suhu satu derajat saja.",
+          "cue": "c"
+        }
+      ],
+      "narration": "Pertama, [[a]] cabut charger yang tidak dipakai. [[b]] Kedua, ganti ke lampu LED. [[c]] Ketiga, atur AC satu derajat lebih hangat."
+    },
+    {
+      "id": "p03",
+      "layout": "steps",
+      "chapter": "Cek tagihan",
+      "headline": "Cek pemakaian *tiga langkah*",
+      "items": [
+        {
+          "title": "Catat meteran",
+          "text": "Pagi dan malam, setiap hari.",
+          "cue": "a"
+        },
+        {
+          "title": "Hitung selisih",
+          "text": "Itu pemakaian harian Anda.",
+          "cue": "b"
+        },
+        {
+          "title": "Bandingkan",
+          "text": "Cari alat yang paling boros.",
+          "cue": "c"
+        }
+      ],
+      "narration": "Mau tahu alat paling boros? [[a]] Catat angka meteran pagi dan malam. [[b]] Hitung selisihnya untuk tahu pemakaian harian. [[c]] Lalu bandingkan antar hari."
+    },
+    {
+      "id": "p04",
+      "layout": "stats",
+      "chapter": "Hasil",
+      "headline": "Angka yang *nyata*",
+      "items": [
+        {
+          "value": 80,
+          "suffix": "%",
+          "label": "Hemat dengan lampu LED",
+          "cue": "a"
+        },
+        {
+          "value": 6,
+          "suffix": "%",
+          "label": "Hemat tiap naik satu derajat AC",
+          "cue": "b"
+        }
+      ],
+      "narration": "Hasilnya nyata. [[a]] Lampu LED menghemat sampai delapan puluh persen. [[b]] Dan tiap satu derajat di AC, menghemat sekitar enam persen."
+    },
+    {
+      "id": "p05",
+      "layout": "compare",
+      "chapter": "Hasil",
+      "headline": "Boros *vs* hemat",
+      "left": {
+        "title": "Kebiasaan lama",
+        "points": [
+          "Lampu menyala semua",
+          "Charger terus tercolok"
+        ],
+        "cue": "l"
+      },
+      "right": {
+        "title": "Kebiasaan baru",
+        "points": [
+          "LED seperlunya",
+          "Cabut setelah penuh"
+        ],
+        "cue": "r"
+      },
+      "narration": "Bandingkan kebiasaannya. [[l]] Dulu, lampu menyala semua dan charger terus tercolok. [[r]] Sekarang, lampu seperlunya dan charger dicabut setelah penuh."
+    },
+    {
+      "id": "p06",
+      "layout": "timeline",
+      "chapter": "Rencana",
+      "headline": "Hasil dalam *sebulan*",
+      "items": [
+        {
+          "label": "Minggu 1",
+          "title": "Catat",
+          "text": "Pantau pemakaian harian.",
+          "cue": "a"
+        },
+        {
+          "label": "Minggu 2",
+          "title": "Ganti",
+          "text": "Ganti lampu ke LED.",
+          "cue": "b"
+        },
+        {
+          "label": "Minggu 4",
+          "title": "Hemat",
+          "text": "Tagihan mulai turun.",
+          "cue": "c"
+        }
+      ],
+      "narration": "Rencananya sederhana. [[a]] Minggu pertama, catat pemakaian. [[b]] Minggu kedua, ganti lampu. [[c]] Dan di minggu keempat, tagihan mulai turun."
+    },
+    {
+      "id": "p07",
+      "layout": "bars",
+      "chapter": "Rencana",
+      "headline": "Tagihan *sebelum dan sesudah*",
+      "suffix": "%",
+      "items": [
+        {
+          "label": "Sebelum",
+          "value": 100,
+          "cue": "a"
+        },
+        {
+          "label": "Sesudah",
+          "value": 70,
+          "cue": "b"
+        }
+      ],
+      "narration": "Lihat perbandingannya. [[a]] Sebelum berhemat, seratus persen. [[b]] Sesudahnya, tinggal tujuh puluh persen."
+    },
+    {
+      "id": "p08",
+      "layout": "split",
+      "chapter": "Bonus",
+      "headline": "Pasang *timer* di rumah",
+      "lede": "Listrik mati otomatis saat Anda tidur.",
+      "items": [
+        {
+          "icon": "clock",
+          "text": "Atur jam tidur",
+          "cue": "a"
+        }
+      ],
+      "visual": {
+        "type": "icon",
+        "icon": "zap",
+        "icons": [
+          "clock",
+          "home",
+          "bulb",
+          "check"
+        ],
+        "cue": "v"
+      },
+      "narration": "[[v]] Bonus tips, pasang timer di rumah. [[a]] Atur jam tidur, dan listrik mati otomatis."
+    },
+    {
+      "id": "p09",
+      "layout": "quote",
+      "chapter": "Bonus",
+      "text": "Hemat itu soal *kebiasaan*, bukan pengorbanan.",
+      "textCue": "t",
+      "author": "Tips rumah",
+      "authorCue": "au",
+      "narration": "Ingat satu hal. [[t]] Hemat itu soal kebiasaan, bukan pengorbanan. [[au]] Mulai dari yang kecil."
+    },
+    {
+      "id": "p10",
+      "layout": "section",
+      "number": 2,
+      "eyebrow": "Langkah akhir",
+      "title": "Mulai *sekarang*",
+      "subtitle": "Satu kebiasaan dulu.",
+      "subtitleCue": "sub",
+      "narration": "Sekarang giliran Anda. [[sub]] Pilih satu kebiasaan dulu."
+    },
+    {
+      "id": "p11",
+      "layout": "outro",
+      "title": "Mulai *hari ini*",
+      "subtitle": "Simpan video ini untuk nanti.",
+      "icon": "bookmark",
+      "items": [
+        {
+          "icon": "bookmark",
+          "text": "Simpan",
+          "cue": "a"
+        },
+        {
+          "icon": "link",
+          "text": "Bagikan",
+          "cue": "b"
+        }
+      ],
+      "narration": "Jangan lupa, [[a]] simpan video ini, [[b]] dan bagikan ke keluarga Anda."
+    }
+  ]
+}

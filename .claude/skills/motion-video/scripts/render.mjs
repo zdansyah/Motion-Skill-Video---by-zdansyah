@@ -42,7 +42,7 @@ function serve(port = 0) {
 }
 
 async function openPage(browser, port, scale = 1) {
-  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale });
+  const ctx = await browser.newContext({ viewport: { width: TL.width || 1920, height: TL.height || 1080 }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
   page.on('pageerror', e => console.error('pageerror:', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });

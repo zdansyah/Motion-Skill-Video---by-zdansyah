@@ -2,7 +2,13 @@
 
 Tujuan: **simple, clean, rapi, bersih — tetap eye-catching.** Kesan "mahal" datang dari disiplin, bukan dekorasi.
 
-## Grid & safe area
+## Portrait 1080×1920 (TikTok/Reels/Shorts)
+- Zona aman: samping **72**, atas **200**, bawah **260** (470 bila subtitle) — area di luar itu tertutup UI platform. Label bab di y=120, progress bar di tepi atas.
+- Satu kolom; headline + konten **dikelompokkan di tengah vertikal**; kartu langkah berbaris (angka kiri), timeline vertikal, `compare` bertumpuk, panel visual di bawah teks.
+- Skala teks portrait: **36 · 40 · 42 · 48 · 80 · 104** (angka stat 132–200); minimum 36px.
+- Prinsip flat, satu aksen, kosakata gerak tetap sama dengan landscape.
+
+## Grid & safe area (landscape)
 - Kanvas 1920×1080, margin kiri/kanan **120px**, atas **120px** (label bab di y=48), bawah **96px** (200px bila `captions`).
 - Layout halaman: *headline* di atas (maks. 2 baris), konten di area sisa, **terpusat vertikal**. Layout dua kolom: grid `5fr/7fr` (bullets) atau `1fr/760px` (split).
 - Tidak ada elemen absolut bebas. Semua posisi berasal dari CSS grid/flex di `player/theme.css`; lint menolak apa pun yang keluar safe area atau bertabrakan.

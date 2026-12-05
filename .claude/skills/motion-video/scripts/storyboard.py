@@ -79,6 +79,11 @@ def validate(sb, project):
     scenes = sb.get("scenes", [])
     if not scenes:
         errs.append("storyboard tidak punya scene")
+    fmt = meta.get("format")
+    if fmt not in ("landscape", "portrait"):
+        errs.append("meta.format belum diputuskan. TANYAKAN user: video ini LANDSCAPE (16:9 1920×1080 — YouTube, presentasi, website) "
+                    "atau PORTRAIT (9:16 1080×1920 — TikTok, Reels, Shorts, Status WA)? lalu isi \"landscape\" atau \"portrait\".")
+    P = fmt == "portrait"
     if not isinstance(meta.get("captions"), bool):
         errs.append("meta.captions belum diputuskan. TANYAKAN user: \"Mau pakai subtitle (teks ucapan) di video?\" "
                     "lalu isi true/false. Jangan menyalakan subtitle tanpa persetujuan user.")
@@ -125,16 +130,22 @@ def validate(sb, project):
         if lay in HEADLINE_MAX:
             if not sc.get("headline"):
                 E("wajib ada `headline`")
-            elif len(sc["headline"]) > HEADLINE_MAX[lay]:
-                E(f"headline {len(sc['headline'])} karakter (maks {HEADLINE_MAX[lay]} untuk {lay})")
-        if len(sc.get("subtitle", "")) > 110:
+            elif len(sc["headline"]) > (52 if P else HEADLINE_MAX[lay]):
+                E(f"headline {len(sc['headline'])} karakter (maks {52 if P else HEADLINE_MAX[lay]} untuk {lay}/{fmt})")
+        if P and lay in ("title", "outro") and len(sc.get("title", "")) > 40:
+            E(f"title {len(sc['title'])} karakter (maks 40 untuk portrait)")
+        if len(sc.get("subtitle", "")) > (90 if P else 110):
             E("subtitle > 110 karakter")
-        if len(sc.get("lede", "")) > 130:
+        if len(sc.get("lede", "")) > (110 if P else 130):
             E("lede > 130 karakter")
 
         items = sc.get("items", [])
         if lay in COUNT:
             lo, hi = COUNT[lay]
+            if P and lay == "timeline":
+                hi = 4
+            if P and lay == "split":
+                hi = 3
             if not (lo <= len(items) <= hi):
                 E(f"{lay} butuh {lo}–{hi} item (ada {len(items)})")
         n = len(items)
@@ -142,8 +153,8 @@ def validate(sb, project):
             for key in ("icon",):
                 if it.get(key) and it[key] not in ICONS:
                     E(f"item {j+1}: icon '{it[key]}' tidak ada. Lihat player/icons.json")
-            if lay in BY_N and n in BY_N[lay]:
-                tm, xm = BY_N[lay][n]
+            if lay in BY_N and (P or n in BY_N[lay]):
+                tm, xm = (34, 90) if P else BY_N[lay][n]
                 if len(it.get("title", "")) > tm:
                     E(f"item {j+1}: title {len(it['title'])} karakter (maks {tm} untuk {n} item)")
                 if len(it.get("text", "")) > xm:
@@ -160,8 +171,8 @@ def validate(sb, project):
                     E(f"item {j+1}: wajib ada value (angka)")
                 else:
                     shown = f"{it.get('prefix','')}{it['value']:g}{it.get('suffix','')}"
-                    if len(shown) > VALUE_MAX.get(n, 6):
-                        E(f"item {j+1}: nilai '{shown}' terlalu panjang untuk {n} tile (maks {VALUE_MAX.get(n,6)})")
+                    if len(shown) > (8 if P else VALUE_MAX.get(n, 6)):
+                        E(f"item {j+1}: nilai '{shown}' terlalu panjang untuk {n} tile (maks {8 if P else VALUE_MAX.get(n,6)})")
                 if len(it.get("label", "")) > 40:
                     E(f"item {j+1}: label > 40 karakter")
             if lay == "bars":
@@ -176,8 +187,9 @@ def validate(sb, project):
         if lay == "compare":
             for side in ("left", "right"):
                 o = sc.get(side) or {}
-                if not o.get("title") or not (2 <= len(o.get("points", [])) <= 4):
-                    E(f"{side}: butuh title + 2–4 points")
+                hi_pts = 3 if P else 4
+                if not o.get("title") or not (2 <= len(o.get("points", [])) <= hi_pts):
+                    E(f"{side}: butuh title + 2–{hi_pts} points")
                 if len(o.get("title", "")) > 28:
                     E(f"{side}.title > 28 karakter")
                 for p in o.get("points", []):
@@ -186,8 +198,8 @@ def validate(sb, project):
         if lay == "quote":
             if not sc.get("text"):
                 E("quote butuh `text`")
-            elif len(sc["text"]) > 140:
-                E("quote text > 140 karakter")
+            elif len(sc["text"]) > (110 if P else 140):
+                E(f"quote text > {110 if P else 140} karakter")
         if lay == "split":
             v = sc.get("visual") or {}
             if v.get("type", "icon") not in ("icon", "image", "code"):

@@ -7,6 +7,7 @@
 - [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
 
 ## A0. Gerbang keputusan
+- [ ] **Format (portrait/landscape) sudah ditanyakan** dan `meta.format` sesuai jawaban; ritme & panjang teks sesuai format (portrait: scene pendek, hook 1–3 dtk).
 - [ ] Subtitle sudah **ditanyakan** dan `meta.captions` sesuai jawaban (bukan tebakan).
 - [ ] Efek suara & musik sesuai jawaban user.
 - [ ] Harga/tanggal/syarat/nama/angka cocok dengan bahan user (tidak ada yang dikarang). Logo/nama bukan milik pihak lain.
@@ -28,7 +29,7 @@
 - [ ] Kontras: teks muted masih terbaca (tema terang: periksa khusus).
 
 ## C. Setelah `render` (laporan `VERIFIKASI`)
-- [ ] Resolusi 1920×1080, fps sesuai, jumlah frame = timeline.
+- [ ] Resolusi sesuai format (1920×1080 / 1080×1920), fps sesuai, jumlah frame = timeline.
 - [ ] Durasi video = durasi audio (selisih < 1 frame).
 - [ ] SYNC AUDIT lolos (deviasi onset ≤ 300 ms; praktisnya < 100 ms untuk `boundaries`).
 - [ ] Lead-in hening, tidak ada suara bocor antar scene.

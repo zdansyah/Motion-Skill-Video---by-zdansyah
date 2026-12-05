@@ -10,7 +10,7 @@
   build.py lint     <project>         cek layout di browser (overflow / tabrakan / safe area)
   build.py stills   <project>         screenshot tiap scene + contact sheet (untuk dilihat sebelum render)
   build.py preview  <project>         render cepat 960x540
-  build.py render   <project>         render final 1920x1080 + mux + verifikasi
+  build.py render   <project>         render final (1920x1080 landscape / 1080x1920 portrait) + mux + verifikasi
   build.py all      <project>         validate → audio → lint → render → verify
   build.py serve    <project>         buka preview interaktif (audio + scrubber) di http://localhost:8765
 """
@@ -157,6 +157,7 @@ def cmd_init(a):
     demo = json.load(open(os.path.join(SKILL, "examples", "demo", "storyboard.json"), encoding="utf-8"))
     meta = dict(demo["meta"])
     meta["captions"] = None  # WAJIB diputuskan setelah bertanya ke user (true/false)
+    meta["format"] = None    # WAJIB: "landscape" | "portrait" — tanyakan user
     sb = {"meta": meta, "scenes": demo["scenes"][:2]}
     shutil.copy(os.path.join(SKILL, "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))  # placeholder, ganti logo user
     json.dump(sb, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
@@ -229,13 +230,17 @@ def cmd_audio(a):
     b = paths(a.project)
     meta = sb["meta"]
     fps = meta.get("fps", 30)
-    P = {"lead": 0.5, "tail": 0.7, "cueLead": 0.12}
+    portrait = meta.get("format") == "portrait"
+    W_, H_ = (1080, 1920) if portrait else (1920, 1080)
+    # portrait (TikTok/Reels) = ritme lebih cepat: jeda pendek, layar tidak boleh statis lama
+    P = {"lead": 0.35, "tail": 0.5, "cueLead": 0.12} if portrait else {"lead": 0.5, "tail": 0.7, "cueLead": 0.12}
     P.update(meta.get("pacing", {}))
+    meta.setdefault("maxStaticGap", 5 if portrait else 9)
     cfg = dict(meta.get("tts", {}))
     cfg.setdefault("provider", "edge")
     if a.provider:
         cfg["provider"] = a.provider
-    say(f"TTS: provider={cfg['provider']} voice={cfg.get('voice','-')} fps={fps}")
+    say(f"format={meta.get('format')} {W_}x{H_} · TTS: provider={cfg['provider']} voice={cfg.get('voice','-')} fps={fps}")
 
     t, out, finals, report, fit_errors = 0.0, [], [], [], []
     for i, sc in enumerate(sb["scenes"]):
@@ -351,7 +356,7 @@ def cmd_audio(a):
     sh(cmd)
 
     tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "accent2", "logo", "brand", "captions", "font", "targetDuration")},
-          "fps": fps, "width": 1920, "height": 1080, "total": total, "frames": sum(s["frames"] for s in out),
+          "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),
           "previewAudio": "build/audio_final.m4a", "scenes": out}
     json.dump(tl, open(os.path.join(b, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     say(f"\n{'scene':<14}{'mulai':>8}{'durasi':>8}{'target':>8}{'suara':>8}{'speed':>7}  timing")
@@ -395,17 +400,20 @@ def cmd_stills(a):
     for old in os.listdir(d):
         if old.startswith("sheet_"):
             os.remove(os.path.join(d, old))
+    tl = json.load(open(os.path.join(a.project, "build", "timeline.json")))
+    portrait = tl["height"] > tl["width"]
+    tw, th, cols_ = (300, 534, 6) if portrait else (640, 360, 3)
     for k in range(0, len(files), 6):
         chunk = files[k:k + 6]
         cmd = ["ffmpeg", "-y", "-v", "error"]
         for f in chunk:
             cmd += ["-i", os.path.join(d, f)]
         if len(chunk) == 1:
-            fc = "[0:v]scale=640:360[o]"
+            fc = f"[0:v]scale={tw}:{th}[o]"
         else:
-            fc = "".join(f"[{i}:v]scale=640:360[v{i}];" for i in range(len(chunk)))
+            fc = "".join(f"[{i}:v]scale={tw}:{th}[v{i}];" for i in range(len(chunk)))
             fc += "".join(f"[v{i}]" for i in range(len(chunk))) + f"xstack=inputs={len(chunk)}:layout="
-            fc += "|".join(f"{(i % 3) * 646}_{(i // 3) * 366}" for i in range(len(chunk))) + ":fill=white[o]"
+            fc += "|".join(f"{(i % cols_) * (tw + 6)}_{(i // cols_) * (th + 6)}" for i in range(len(chunk))) + ":fill=white[o]"
         out = os.path.join(d, f"sheet_{k // 6 + 1}.png")
         sh(cmd + ["-filter_complex", fc, "-map", "[o]", "-frames:v", "1", out])
         say("contact sheet →", out, "(" + ", ".join(f[4:-4] for f in chunk) + ")")

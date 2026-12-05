@@ -1,0 +1,1 @@
+Sebelum membuat storyboard final, AI **bertanya** apakah video landscape atau portrait (dan subtitle) — tidak menebak. `meta.format` baru terisi setelah user menjawab; `validate` tidak lolos sebelum itu.
