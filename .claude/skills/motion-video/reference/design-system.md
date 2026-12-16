@@ -13,16 +13,16 @@ Tujuan: **simple, clean, rapi, bersih — tetap eye-catching.** Kesan "mahal" da
 - Layout halaman: *headline* di atas (maks. 2 baris), konten di area sisa, **terpusat vertikal**. Layout dua kolom: grid `5fr/7fr` (bullets) atau `1fr/760px` (split).
 - Tidak ada elemen absolut bebas. Semua posisi berasal dari CSS grid/flex di `player/theme.css`; lint menolak apa pun yang keluar safe area atau bertabrakan.
 
-## Tipografi (Inter)
+## Tipografi (Inter — dibundel sebagai "Motion Sans" di `player/fonts/`, OFL)
 | Peran | Ukuran | Berat |
 |---|---|---|
-| Judul besar (title/section/outro) | 112px | 700, tracking −3.5% |
-| Headline halaman | 76px (64px di layout dua kolom) | 700 |
+| Judul besar (title/section/outro) | 112px, line-height 1.06 | 700, tracking −2% |
+| Headline halaman | 76px (64px di layout dua kolom), line-height 1.12, `text-wrap:balance` | 700, tracking −1.8% |
 | Judul kartu | 40px | 700 |
 | Isi / lede | 32–38px | 500, warna *muted* |
 | Eyebrow / label | 26–30px KAPITAL, tracking 14–16% | 700–800 |
 | Angka stat | 112–200px (menurut jumlah tile) | 700, tabular |
-**Minimum 30px.** Video dilihat di layar kecil/ponsel; teks kecil = gagal lint.
+**Tracking tidak pernah lebih rapat dari −2%** (lint menolak < −2.6%: huruf menempel). **Minimum 30px.** Video dilihat di layar kecil/ponsel; teks kecil = gagal lint.
 
 ## Warna — flat, 60-30-10
 - **60%** latar solid (`#0B1020` gelap / `#F5F7FC` terang) · **30%** kartu/teks/garis (permukaan solid `#141B30`, garis `#26304D`) · **10%** satu aksen (sorot kata, angka, ikon, progress, tombol/badge).
@@ -56,3 +56,8 @@ Scene: fade+geser 0.5s masuk, 0.4s keluar. Latar: glow bergerak sangat lambat (d
 
 ## Hal yang dilarang
 Gradien/glow/bayangan · teks <30px · gambar di luar `split` · aksen kedua · animasi tanpa cue · posisi manual · menurunkan batas karakter untuk "memuat" teks · mematikan lint.
+
+## Auto-fit (bila isi padat)
+Runtime mengukur tiap scene setelah font termuat. Bila ada teks/blok keluar zona aman, headline melebihi batas baris, atau kata terbelah:
+`fit1` jarak/padding dirapatkan (tetap kelipatan 8) → `fit2` huruf turun satu tingkat (76→64, 40→36, 34→30; portrait 80→68, 48→42, 40→36).
+Tidak pernah di bawah minimum. Bila masih meluap → lint ✗ → teks harus diringkas.

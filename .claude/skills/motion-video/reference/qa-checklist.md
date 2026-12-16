@@ -19,7 +19,9 @@
 - [ ] Verifikasi: TIMING BUDGET ✓ dan total video = target.
 
 ## B. Setelah `lint` + `stills` (lihat gambar sungguhan!)
-- [ ] `lint OK` (termasuk: tanpa gradien/bayangan, font ≥30, tidak keluar safe area).
+- [ ] `lint OK` tanpa ✗ (termasuk: tanpa gradien/bayangan, font ≥30, tidak keluar safe area, tidak ada teks bertumpuk/terbelah/terpotong, jarak antar item sama, item sejajar, aman sepanjang animasi).
+- [ ] Setiap ⚠ (`dense`, `cramped`) sudah dilihat di stills; bila terlihat padat → ringkas teks.
+- [ ] Tidak ada scene yang "beda sendiri": semua dari layout pustaka, satu tema, satu aksen, tidak ada HTML/CSS tambahan.
 - [ ] Squint test: dari contact sheet, tiap scene punya **1 titik fokus**; aksen hanya ±10% layar.
 - [ ] Tidak ada typo/teks terpotong; nama, angka, dan istilah sama persis dengan skrip user.
 - [ ] Judul tidak yatim (satu kata di baris kedua) — ubah kata/ringkas.

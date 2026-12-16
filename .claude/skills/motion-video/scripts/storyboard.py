@@ -16,7 +16,20 @@ BY_N = {  # (title_max, text_max) berdasarkan jumlah item
     "timeline": {3: (30, 90), 4: (24, 60), 5: (18, 44)},
 }
 VALUE_MAX = {1: 10, 2: 7, 3: 6}
+# kata terpanjang yang muat utuh di judul kolom sempit (landscape); lebih panjang → kata terbelah dua baris
+WORD_MAX = {"steps": {4: 13}, "timeline": {4: 16, 5: 13}}
 COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3)}
+
+
+def shown_value(it, lang="id"):
+    """Teks angka seperti yang tampil di layar (sama dengan fmtNum di runtime: pemisah ribuan)."""
+    dec = int(it.get("decimals", 0))
+    v = f"{float(it.get('value', 0)):,.{dec}f}"
+    if it.get("group") is False:
+        v = v.replace(",", "")
+    if not str(lang).lower().startswith("en"):
+        v = v.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+    return f"{it.get('prefix','')}{v}{it.get('suffix','')}"
 
 
 def load(project):
@@ -84,6 +97,7 @@ def validate(sb, project):
         errs.append("meta.format belum diputuskan. TANYAKAN user: video ini LANDSCAPE (16:9 1920×1080 — YouTube, presentasi, website) "
                     "atau PORTRAIT (9:16 1080×1920 — TikTok, Reels, Shorts, Status WA)? lalu isi \"landscape\" atau \"portrait\".")
     P = fmt == "portrait"
+    CAPS = meta.get("captions") is True
     if not isinstance(meta.get("captions"), bool):
         errs.append("meta.captions belum diputuskan. TANYAKAN user: \"Mau pakai subtitle (teks ucapan) di video?\" "
                     "lalu isi true/false. Jangan menyalakan subtitle tanpa persetujuan user.")
@@ -146,6 +160,8 @@ def validate(sb, project):
                 hi = 4
             if P and lay == "split":
                 hi = 3
+            if P and CAPS and lay in ("bullets", "steps", "timeline"):
+                hi = 3  # portrait + subtitle: ruang vertikal tinggal ±1250px
             if not (lo <= len(items) <= hi):
                 E(f"{lay} butuh {lo}–{hi} item (ada {len(items)})")
         n = len(items)
@@ -159,6 +175,12 @@ def validate(sb, project):
                     E(f"item {j+1}: title {len(it['title'])} karakter (maks {tm} untuk {n} item)")
                 if len(it.get("text", "")) > xm:
                     E(f"item {j+1}: text {len(it['text'])} karakter (maks {xm} untuk {n} item)")
+            wm = (WORD_MAX.get(lay) or {}).get(n) if not P else None
+            if wm:
+                longw = max((re.findall(r"[^\s\-/.,:;]+", it.get("title", "")) or [""]), key=len)
+                if len(longw) > wm:
+                    E(f"item {j+1}: kata '{longw}' ({len(longw)} huruf) terlalu panjang untuk {n} kolom (maks {wm}) — "
+                      f"ganti kata yang lebih pendek atau kurangi item, agar kata tidak terbelah")
             if lay == "bullets":
                 if not it.get("title"):
                     E(f"item {j+1}: wajib ada title")
@@ -170,7 +192,7 @@ def validate(sb, project):
                 if "value" not in it:
                     E(f"item {j+1}: wajib ada value (angka)")
                 else:
-                    shown = f"{it.get('prefix','')}{it['value']:g}{it.get('suffix','')}"
+                    shown = shown_value(it, meta.get("lang", "id"))
                     if len(shown) > (8 if P else VALUE_MAX.get(n, 6)):
                         E(f"item {j+1}: nilai '{shown}' terlalu panjang untuk {n} tile (maks {8 if P else VALUE_MAX.get(n,6)})")
                 if len(it.get("label", "")) > 40:
@@ -192,9 +214,10 @@ def validate(sb, project):
                     E(f"{side}: butuh title + 2–{hi_pts} points")
                 if len(o.get("title", "")) > 28:
                     E(f"{side}.title > 28 karakter")
+                pmax = 44 if (P and CAPS) else 60
                 for p in o.get("points", []):
-                    if len(p) > 60:
-                        E(f"{side}: point > 60 karakter: '{p[:30]}…'")
+                    if len(p) > pmax:
+                        E(f"{side}: point > {pmax} karakter: '{p[:30]}…'")
         if lay == "quote":
             if not sc.get("text"):
                 E("quote butuh `text`")
@@ -202,12 +225,17 @@ def validate(sb, project):
                 E(f"quote text > {110 if P else 140} karakter")
         if lay == "split":
             v = sc.get("visual") or {}
-            if v.get("type", "icon") not in ("icon", "image", "code"):
-                E("visual.type: icon | image | code")
+            if v.get("type", "icon") not in ("icon", "image", "code", "phone"):
+                E("visual.type: icon | image | code | phone")
+            if v.get("type") == "phone":
+                if len(v.get("badge", "")) > 22:
+                    E("visual.badge > 22 karakter")
+                if v.get("badgeIcon") and v["badgeIcon"] not in ICONS:
+                    E(f"visual.badgeIcon '{v['badgeIcon']}' tidak ada")
             for ic in [v.get("icon")] + list(v.get("icons", [])):
                 if ic and ic not in ICONS:
                     E(f"visual icon '{ic}' tidak ada")
-            if v.get("type") == "image" and not os.path.exists(os.path.join(project, v.get("src", "-"))):
+            if v.get("type") in ("image", "phone") and not os.path.exists(os.path.join(project, v.get("src", "-"))):
                 E(f"visual.src tidak ditemukan: {v.get('src')}")
             if v.get("type") == "code" and not (1 <= len(v.get("lines", [])) <= 9):
                 E("visual code: 1–9 baris")

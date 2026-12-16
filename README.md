@@ -25,3 +25,10 @@ bash .claude/skills/motion-video/scripts/install_global.sh   # → ~/.claude/ski
 Durasi scene diukur dari audio TTS; semua animasi dihitung dari satu fungsi `seek(t)` dan dirender frame-demi-frame; audio master disusun per-sampel. `verify.py` mengaudit onset suara tiap scene terhadap jadwal animasi.
 
 Contoh portrait (TikTok/Reels, 11 scene): [`examples/demo-portrait`](.claude/skills/motion-video/examples/demo-portrait/storyboard.json). Contoh landscape lengkap 13 scene: [`examples/demo`](.claude/skills/motion-video/examples/demo/storyboard.json). Pelajaran desain dari skill UI/UX acuan: [`reference/lessons-from-nuansa.md`](.claude/skills/motion-video/reference/lessons-from-nuansa.md).
+
+## Kenapa teks tidak berantakan
+- Font Inter **dibundel** (`player/fonts/`) → wrap & jarak huruf identik di semua komputer.
+- Hanya layout pustaka (grid/flex), tracking ≥ −2%, `text-wrap:balance`, jarak kelipatan 8.
+- **Auto-fit**: scene yang terlalu padat dirapatkan bertahap, tidak pernah di bawah ukuran minimum.
+- `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan.
+- Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × subtitle on/off).

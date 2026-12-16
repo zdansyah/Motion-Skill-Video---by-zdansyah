@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""stress.py <outdir> — uji ketahanan layout (self-test skill).
+
+Membuat 4 proyek (landscape/portrait × tanpa/dengan subtitle) berisi SEMUA layout dengan
+SEMUA jumlah item dan teks TEPAT di batas maksimum validate, plus kasus ekstrem
+(URL panjang, kata sangat panjang, angka rupiah besar). Lalu: validate → audio (mock) → lint.
+Skill dianggap sehat bila keempat proyek lint OK. Jalankan setelah mengubah theme.css/runtime.js.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import storyboard as SB  # noqa: E402
+
+WORDS = ("pengembangan berkelanjutan memperhitungkan keseluruhan infrastruktur kolaborasi transformasi digital "
+         "pelanggan produktivitas efisiensi otomatisasi pemasaran penjualan strategi pertumbuhan kualitas layanan "
+         "pengalaman pengguna keamanan data analisis laporan keuangan UMKM ROI KPI").split()
+
+
+def fill(n, seed=0, hl=False, maxw=99):
+    """Teks sepanjang mungkin ≤ n karakter (termasuk tanda *sorot*), kata ≤ maxw huruf."""
+    out, i = [], seed
+    words = [w for w in WORDS if len(w) <= maxw]
+    while True:
+        w = words[i % len(words)]
+        cand = " ".join(out + [w])
+        extra = 2 if hl else 0
+        if len(cand) + extra > n:
+            if not out:
+                out.append(w[:n])
+            break
+        out.append(w)
+        i += 1
+    if hl and len(out) > 1:
+        out[1] = f"*{out[1]}*"
+    s = " ".join(out)
+    return s[0].upper() + s[1:]
+
+
+def scenes_for(fmt, caps=False):
+    P = fmt == "portrait"
+    nmax = 4 if (P and caps) else 5
+    hd = lambda lay: 52 if P else SB.HEADLINE_MAX[lay]
+    S, k = [], [0]
+
+    def add(layout, narr_cues, **kw):
+        k[0] += 1
+        narration = "Mulai. " + " ".join(f"[[{c}]] bagian {c} dijelaskan." for c in narr_cues) + " Selesai."
+        S.append({"id": f"x{k[0]:02d}-{layout}", "layout": layout, "chapter": fill(20, k[0]), "narration": narration, **kw})
+
+    title_max = 40 if P else 44
+    add("title", ["sub"], eyebrow=fill(24), title=fill(title_max, 1, hl=True), subtitle=fill(90 if P else 110, 2), subtitleCue="sub", icon="rocket")
+    add("section", ["sub"], number=3, eyebrow=fill(20), title=fill(40, 3, hl=True), subtitle=fill(90 if P else 110, 4), subtitleCue="sub")
+    for n in range(2, nmax):
+        cues = [chr(97 + i) for i in range(n)]
+        add("bullets", cues, headline=fill(hd("bullets"), n, hl=True), lede=fill(110 if P else 130, n),
+            items=[{"icon": "check", "title": fill(34, i), "text": fill(80, i + 5), "cue": c} for i, c in enumerate(cues)])
+        tm, xm = (34, 90) if P else SB.BY_N["steps"][n]
+        wm = SB.WORD_MAX["steps"].get(n, 99) if not P else 99
+        add("steps", cues, headline=fill(hd("steps"), n, hl=True),
+            items=[{"title": fill(tm, i, maxw=wm), "text": fill(xm, i + 3), "cue": c} for i, c in enumerate(cues)])
+    for n in range(3, (min(nmax, 5) if P else 6)):
+        cues = [chr(97 + i) for i in range(n)]
+        tm, xm = (34, 90) if P else SB.BY_N["timeline"][n]
+        wm = SB.WORD_MAX["timeline"].get(n, 99) if not P else 99
+        add("timeline", cues, headline=fill(hd("timeline"), n, hl=True),
+            items=[{"label": ["Januari 2026", "Minggu ke-12", "Tahap akhir", "Q4 2027", "Setelahnya"][i], "title": fill(tm, i, maxw=wm), "text": fill(xm, i + 2), "cue": c} for i, c in enumerate(cues)])
+    for n in range(1, 4):
+        cues = [chr(97 + i) for i in range(n)]
+        vm = 8 if P else SB.VALUE_MAX[n]
+        # angka terpanjang yang masih lolos validate (dengan pemisah ribuan & awalan)
+        items = []
+        for i, c in enumerate(cues):
+            v, pre = 9, "Rp" if i == 0 else ""
+            while len(SB.shown_value({"value": v * 10 + 9, "prefix": pre})) <= vm:
+                v = v * 10 + 9
+            items.append({"value": v, "prefix": pre, "label": fill(40, i), "cue": c})
+        add("stats", cues, headline=fill(hd("stats"), n, hl=True), items=items)
+    for n in (2, 6):
+        cues = [chr(97 + i) for i in range(n)]
+        add("bars", cues, headline=fill(hd("bars"), n, hl=True),
+            items=[{"label": fill(20, i), "value": 100 - i * 9, "suffix": "%", "cue": c} for i, c in enumerate(cues)])
+    pts = 3 if P else 4
+    add("compare", ["l", "r"], headline=fill(hd("compare"), 1, hl=True),
+        left={"title": fill(28, 1), "points": [fill(44 if P and caps else 60, i) for i in range(pts)], "cue": "l"},
+        right={"title": fill(28, 2), "points": [fill(44 if P and caps else 60, i + 4) for i in range(pts)], "cue": "r"})
+    nsp = 3 if P else 4
+    cues = [chr(97 + i) for i in range(nsp)]
+    add("split", cues + ["v"], headline=fill(hd("split"), 2, hl=True), lede=fill(110 if P else 130, 3),
+        items=[{"icon": "check", "text": fill(70, i), "cue": c} for i, c in enumerate(cues)],
+        visual={"type": "icon", "icon": "rocket", "icons": ["clock", "target", "chart", "users"], "cue": "v"})
+    add("split", ["a", "v"], headline=fill(hd("split"), 4, hl=True), items=[{"icon": "code", "text": fill(70, 1), "cue": "a"}],
+        visual={"type": "code", "lines": [("x" * 30 + f'"{i}",')[:34] for i in range(9)], "cue": "v"})
+    add("split", ["a", "v"], headline=fill(hd("split"), 5), lede=fill(80, 1), items=[{"icon": "image", "text": fill(70, 2), "cue": "a"}],
+        visual={"type": "image", "src": "assets/test.jpg", "cue": "v"})
+    add("split", ["a", "v", "b"], headline=fill(hd("split"), 6, hl=True), lede=fill(80, 2),
+        items=[{"icon": "globe", "text": fill(70, 3), "cue": "a"}],
+        visual={"type": "phone", "src": "assets/screen.png", "badge": "Tersambung ke server", "badgeCue": "b", "cue": "v"})
+    add("quote", ["t", "au"], text=fill(110 if P else 140, 6, hl=True), textCue="t", author=fill(30, 2), authorCue="au")
+    add("outro", ["a", "b", "c"], title=fill(title_max, 7, hl=True), subtitle=fill(90 if P else 110, 8), icon="bookmark",
+        items=[{"icon": "check", "text": fill(28, i), "cue": c} for i, c in enumerate("abc")])
+    # kasus ekstrem: token panjang tanpa spasi
+    add("bullets", ["a", "b"], headline="Kunjungi *tokokami*", lede="www.tokokuenakbangetmurahsekali.co.id",
+        items=[{"icon": "link", "title": "Pertanggungjawabannya", "text": "Hubungi https://contoh.co.id/promo-akhir-tahun", "cue": "a"},
+               {"icon": "dollar", "title": "Rp1.250.000", "text": "Diskon 17,5% untuk ROI & KPI terbaik", "cue": "b"}])
+    return S
+
+
+def main():
+    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "stress")
+    build = os.path.join(HERE, "build.py")
+    demo_logo = os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg")
+    results = []
+    for fmt in ("landscape", "portrait"):
+        for caps in (False, True):
+            p = os.path.join(out, f"{fmt}{'-caps' if caps else ''}")
+            shutil.rmtree(p, ignore_errors=True)
+            os.makedirs(os.path.join(p, "assets"))
+            shutil.copy(demo_logo, os.path.join(p, "assets", "logo.svg"))
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1600x1200", "-frames:v", "1",
+                            os.path.join(p, "assets", "test.jpg")], check=True)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x2280", "-frames:v", "1",
+                            os.path.join(p, "assets", "screen.png")], check=True)
+            sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": caps, "theme": "dark", "logo": "assets/logo.svg",
+                           "fps": 30, "tts": {"provider": "mock"}}, "scenes": scenes_for(fmt, caps)}
+            json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            ok = True
+            for cmd in ("validate", "audio", "lint"):
+                r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
+                tail = (r.stdout + r.stderr).strip().splitlines()
+                issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
+                if r.returncode or (cmd == "lint" and issues):
+                    print(f"\n[{fmt}{' +subtitle' if caps else ''}] {cmd}:")
+                    print("\n".join(issues or tail[-8:]))
+                if r.returncode:
+                    ok = False
+                    break
+            results.append((fmt, caps, ok, len(sb["scenes"])))
+    print("\nRINGKASAN STRESS TEST")
+    for fmt, caps, ok, n in results:
+        print(f"  {'✓' if ok else '✗'} {fmt:<9} {'subtitle' if caps else 'tanpa subtitle':<15} {n} scene")
+    sys.exit(0 if all(r[2] for r in results) else 1)
+
+
+if __name__ == "__main__":
+    main()

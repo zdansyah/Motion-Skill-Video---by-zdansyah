@@ -176,6 +176,11 @@ L.split = (S, d, root) => {
   let panel;
   if (v.type === 'image') {
     panel = h('div', 'panel image blk surface'); const im = h('img'); im.src = asset(v.src); panel.appendChild(im);
+  } else if (v.type === 'phone') {
+    // mockup HP: screenshot di dalam bingkai; badge status (mis. "Tersambung") DI DALAM panel, tidak pernah melayang di atas judul
+    panel = h('div', 'panel phone blk');
+    if (v.badge) { const b = h('div', 'pill t', icon(v.badgeIcon || 'check') + `<span>${esc(v.badge)}</span>`); panel.appendChild(b); R(S, b, 'pop', A(v.badgeAt, 1.4), 0.5); }
+    const dv = h('div', 'device'); const im = h('img'); im.src = asset(v.src); dv.appendChild(im); panel.appendChild(dv);
   } else if (v.type === 'code') {
     panel = h('div', 'panel code blk'); panel.appendChild(h('div', 'dots3', '<i></i><i></i><i></i>'));
     const base = A(v.at, 1);
@@ -201,14 +206,15 @@ L.compare = (S, d, root) => {
   };
   const a = side(d.left || {}, 'a', 'x'), b = side(d.right || {}, 'b', 'check');
   const vs = h('div', 'vs', 'VS');
-  g.append(a, b, vs); body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  if (PORTRAIT) g.append(a, vs, b); else g.append(a, b, vs);  // portrait: VS duduk di sela kolom, tak pernah menimpa teks
+  body.appendChild(g); page.appendChild(body); root.appendChild(page);
   const la = A((d.left || {}).at, 1), lb = A((d.right || {}).at, 3);
   R(S, a, 'left', la, 0.7); R(S, b, 'right', lb, 0.7); R(S, vs, 'pop', Math.min(la, lb) + 0.3, 0.5);
 };
 
 L.quote = (S, d, root) => {
   const w = h('div', 'l-quote');
-  const m = h('div', 'mark hl', '“'); const q = h('div', 'q t blk'); words(S, q, d.text, A(d.textAt, 0.3), 0.05);
+  const m = h('div', 'mark', '<svg viewBox="0 0 124 92" width="124" height="92"><path fill="currentColor" d="M8 92V58C8 27 24 8 50 2l5 13C39 22 32 34 31 47h21v45zM70 92V58c0-31 16-50 42-56l5 13c-16 7-23 19-24 32h21v45z"/></svg>'); const q = h('div', 'q t blk'); words(S, q, d.text, A(d.textAt, 0.3), 0.05);
   w.append(m, q);
   if (d.author) { const b = h('div', 'by t', esc(d.author)); w.appendChild(b); R(S, b, 'rise', A(d.authorAt, 1.5), 0.6); }
   root.appendChild(w); R(S, m, 'pop', 0.1, 0.6);
@@ -347,43 +353,195 @@ window.seek = seek;
 window.settleTimes = () => scenes.map(S => ({ id: S.d.id, t: S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45) }));
 
 /* ---------- lint layout (dipanggil render.mjs lint) ---------- */
-window.lint = () => {
-  const out = [];
-  const cs0 = getComputedStyle(stage), W = TL.width, H = TL.height;
-  const px = v => parseFloat(cs0.getPropertyValue(v));
-  const SAFE = { l: px('--pad-x'), r: W - px('--pad-x'), t: px('--pad-top') - 32, b: H - px('--pad-bot') + 16 };
-  const MINFS = PORTRAIT ? 36 : 30;
+/* ---------- auto-fit: jika isi scene melewati zona aman, rapatkan bertahap ----------
+   fit1 = jarak & padding dirapatkan · fit2 = + huruf turun satu tingkat (tetap ≥ ukuran minimum).
+   Tidak pernah memperkecil di bawah batas baca; bila fit2 masih meluap, lint gagal → kurangi teks. */
+function safeRect() {
+  const cs = getComputedStyle(stage), px = v => parseFloat(cs.getPropertyValue(v));
+  return { l: px('--pad-x'), r: TL.width - px('--pad-x'), t: px('--pad-top') - 32, b: TL.height - px('--pad-bot') + 16 };
+}
+/* kata yang terbelah ke dua baris (mis. "Pengembanga|n") — tanda kolom terlalu sempit untuk kata itu */
+function brokenWords(root) {
+  const out = [], rg = document.createRange();
+  for (const o of root.querySelectorAll('.t')) {
+    if (o.querySelector('.t')) continue;
+    const w = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, re = /[^\s\-\/.,:;]+/g; let m;
+      while ((m = re.exec(n.textContent))) {
+        if (m[0].length < 4) continue;
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const tops = new Set([...rg.getClientRects()].filter(r => r.width > 0.5).map(r => Math.round(r.top / 4)));
+        if (tops.size > 1) out.push({ o, word: m[0] });
+      }
+    }
+  }
+  return out;
+}
+function sceneOverflows(S) {
+  seek(S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45));
+  const SAFE = safeRect(), bad = r => r.width > 0 && (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2);
+  for (const e of S.el.querySelectorAll('.blk, .t')) if (bad(e.getBoundingClientRect())) return true;
+  if (brokenWords(S.el).length) return true;
+  for (const hd of S.el.querySelectorAll('.hd')) {
+    const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
+    if (lines > (PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2))) return true;
+  }
+  return false;
+}
+function fitScenes() {
   for (const S of scenes) {
-    const upTo = clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45);
-    seek(S.start + upTo);
-    const id = S.d.id, add = (kind, msg) => out.push({ scene: id, kind, msg });
-    const blks = [...S.el.querySelectorAll('.blk')];
-    for (const b of blks) {
+    if (!sceneOverflows(S)) continue;
+    S.el.classList.add('fit1'); S.fit = 1;
+    if (!sceneOverflows(S)) continue;
+    S.el.classList.add('fit2'); S.fit = 2;
+  }
+  window.fitReport = scenes.filter(S => S.fit).map(S => ({ scene: S.d.id, fit: S.fit }));
+}
+
+window.lint = () => {
+  /* Lint tata letak. level 'error' = gagal; 'warn' = perlu dilihat.
+     Diperiksa pada saat semua elemen sudah tampil (settle) DAN disampel tiap 0,25 dtk sepanjang animasi. */
+  const out = [], seen = new Set();
+  const W = TL.width, H = TL.height, cs0 = getComputedStyle(stage);
+  const px = v => parseFloat(cs0.getPropertyValue(v));
+  const SAFE = safeRect();
+  const MINFS = PORTRAIT ? 36 : 30;
+  const nm = e => String((e.className && (e.className.baseVal ?? e.className)) || e.tagName).split(' ')[0];
+  const lb = e => `.${nm(e)}${e.textContent && e.textContent.trim() ? ` "${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 26)}"` : ''}`;
+  const R0 = r => `${Math.round(r.left)},${Math.round(r.top)}→${Math.round(r.right)},${Math.round(r.bottom)}`;
+  const visible = e => { for (let x = e; x && x !== stage; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) < 0.05) return false; } return true; };
+  const ov = (a, b, tol = 1.5) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > tol && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tol;
+  const rng = document.createRange();
+  const isLeafText = o => !o.querySelector('.t');
+  function texts(roots) {
+    const items = [];
+    for (const root of roots) {
+      const owners = (root.matches && root.matches('.t') ? [root] : []).concat([...root.querySelectorAll('.t')]).filter(isLeafText);
+      for (const o of owners) {
+        if (!visible(o)) continue;
+        const w = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const n = w.currentNode; if (!n.textContent.trim()) continue;
+          rng.selectNodeContents(n);
+          for (const r of rng.getClientRects()) if (r.width > 1 && r.height > 1) items.push({ o, r });
+        }
+      }
+    }
+    return items;
+  }
+  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
+  const blocks = root => [...root.querySelectorAll('.blk')].filter(visible);
+  const chromeEls_ = () => visible(chromeEls.wrap) ? [chromeEls.chap, chromeEls.wrap.querySelector('.brand')].filter(Boolean) : [];
+
+  for (const S of scenes) {
+    const id = S.d.id;
+    const add = (level, kind, msg) => { const k = id + kind + msg; if (!seen.has(k)) { seen.add(k); out.push({ scene: id, level, kind, msg }); } };
+    const settle = S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45);
+
+    /* ---------- 1. pemeriksaan pada saat settle ---------- */
+    seek(settle);
+    const T = texts([S.el]), G = glyphs(S.el), B = blocks(S.el);
+    for (const b of B) {
       const r = b.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
-      if (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2)
-        add('safe-area', `${b.className.split(' ')[0]} keluar safe area (${Math.round(r.left)},${Math.round(r.top)} → ${Math.round(r.right)},${Math.round(r.bottom)})`);
+      if (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2) add('error', 'safe-area', `${lb(b)} keluar safe area (${R0(r)})`);
     }
-    for (let i = 0; i < blks.length; i++) for (let j = i + 1; j < blks.length; j++) {
-      if (blks[i].contains(blks[j]) || blks[j].contains(blks[i])) continue;
-      const a = blks[i].getBoundingClientRect(), b = blks[j].getBoundingClientRect();
-      const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (ox > 4 && oy > 4) add('overlap', `${blks[i].className.split(' ')[0]} bertabrakan dengan ${blks[j].className.split(' ')[0]}`);
+    for (const { o, r } of T)
+      if (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2) add('error', 'safe-area', `teks ${lb(o)} keluar safe area (${R0(r)})`);
+    // teks vs teks (beda elemen) — inti "teks bertumpuk/gabung"
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+      const a = T[i], b = T[j]; if (a.o === b.o) continue;
+      if (ov(a.r, b.r)) add('error', 'text-overlap', `teks ${lb(a.o)} bertumpuk dengan ${lb(b.o)}`);
+      else {
+        const hx = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 0;
+        const gap = Math.max(b.r.top - a.r.bottom, a.r.top - b.r.bottom);
+        if (hx && gap >= -1.5 && gap < 4) add('warn', 'cramped', `teks ${lb(a.o)} terlalu rapat dengan ${lb(b.o)} (${gap.toFixed(1)}px)`);
+      }
     }
+    // ikon vs teks
+    // ikon/gambar/panel/badge vs teks — kecuali teks itu memang isi elemen tsb (mis. kode di panel)
+    for (const g of G) for (const t of T) if (!g.o.contains(t.o) && !t.o.contains(g.o) && ov(g.r, t.r, 2)) add('error', 'visual-overlap', `${lb(g.o)} menutupi teks ${lb(t.o)}`);
+    // teks terpotong oleh wadah ber-overflow
+    for (const { o, r } of T) {
+      for (let x = o; x && x !== stage; x = x.parentElement) {
+        const c = getComputedStyle(x);
+        if (c.overflowX !== 'visible' || c.overflowY !== 'visible') {
+          const q = x.getBoundingClientRect();
+          if (r.left < q.left - 2 || r.right > q.right + 2 || r.top < q.top - 3 || r.bottom > q.bottom + 3) { add('error', 'clipped', `teks ${lb(o)} terpotong oleh ${lb(x)}`); break; }
+        }
+      }
+      if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > H) add('error', 'clipped', `teks ${lb(o)} terpotong tepi layar`);
+    }
+    // chrome (label bab, logo) tidak boleh menabrak konten
+    for (const c of chromeEls_()) {
+      const cr = c.getBoundingClientRect();
+      for (const b of B) if (ov(cr, b.getBoundingClientRect(), 1)) add('error', 'chrome-overlap', `label/logo atas menabrak ${lb(b)}`);
+    }
+    // font & tracking
     for (const t of S.el.querySelectorAll('.t')) {
-      const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize);
-      if (fs < MINFS) add('font', `teks "${t.textContent.slice(0, 30)}" ${fs}px < ${MINFS}px`);
-      if (t.scrollWidth > t.clientWidth + 6 && cs.display !== 'inline' && cs.overflow !== 'hidden') add('overflow', `teks meluap: "${t.textContent.slice(0, 30)}"`);
-    }
-    for (const e of S.el.querySelectorAll('*')) {
-      const cs = getComputedStyle(e);
-      if (/gradient/.test(cs.backgroundImage)) add('flat', `gradasi terdeteksi pada .${String(e.className.baseVal ?? e.className).split(' ')[0]} — desain harus flat`);
-      if (cs.boxShadow !== 'none') add('flat', `bayangan terdeteksi pada .${String(e.className.baseVal ?? e.className).split(' ')[0]}`);
+      if (!visible(t)) continue;
+      const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize), ls = parseFloat(cs.letterSpacing) || 0;
+      if (fs < MINFS) add('error', 'font', `teks ${lb(t)} ${fs}px < ${MINFS}px`);
+      if (ls / fs < -0.026) add('error', 'tracking', `letter-spacing ${(ls / fs).toFixed(3)}em pada ${lb(t)} — huruf bisa menempel`);
+      if (t.scrollWidth > t.clientWidth + 6 && cs.display !== 'inline' && cs.overflow !== 'hidden') add('error', 'overflow', `teks meluap: ${lb(t)}`);
     }
     for (const hd of S.el.querySelectorAll('.hd')) {
       const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
       const max = PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2);
-      if (lines > max) add('headline', `headline ${lines} baris (maks ${max}): "${hd.textContent.slice(0, 40)}"`);
+      if (lines > max) add('error', 'headline', `headline ${lines} baris (maks ${max}): ${lb(hd)}`);
+    }
+    // ritme: jarak antar saudara sama, sejajar, tinggi kartu sama
+    for (const c of S.el.querySelectorAll('.stack,.steps,.stats,.cmp,.bars,.chips,.pts,.tl,.tlv')) {
+      const kids = [...c.children].filter(k => visible(k) && !k.matches('.vs')); if (kids.length < 2) continue;
+      let rs = kids.map(k => k.getBoundingClientRect());
+      if (c.matches('.chips')) {  // chip boleh membungkus ke baris baru: periksa per baris
+        const rows = [];
+        for (const r of rs) { const g = rows.find(x => Math.abs(x[0].top - r.top) < 2); g ? g.push(r) : rows.push([r]); }
+        for (const g of rows) for (let i = 1; i < g.length; i++) if (g[i].left - g[i - 1].right < 8) add('error', 'spacing', `chip terlalu rapat`);
+        for (let i = 1; i < rows.length; i++) if (rows[i][0].top - rows[i - 1][0].bottom < 8) add('error', 'spacing', `baris chip terlalu rapat`);
+        continue;
+      }
+      const row = rs.every(r => Math.abs(r.top - rs[0].top) < 2) && rs.some(r => Math.abs(r.left - rs[0].left) > 2);
+      const gaps = rs.slice(1).map((r, i) => row ? r.left - rs[i].right : r.top - rs[i].bottom);
+      if (Math.max(...gaps) - Math.min(...gaps) > 2) add('error', 'spacing', `jarak antar item ${nm(c)} tidak sama (${gaps.map(g => Math.round(g)).join(', ')} px)`);
+      if (Math.min(...gaps) < 8 && !c.matches('.tl,.tlv')) add('error', 'spacing', `item ${nm(c)} terlalu rapat (${Math.round(Math.min(...gaps))} px)`);
+      if (row) {
+        if (!c.matches('.tl,.chips') && rs.some(r => Math.abs(r.bottom - rs[0].bottom) > 2)) add('error', 'align', `tinggi kartu ${nm(c)} tidak sama`);
+        const firsts = kids.map(k => k.querySelector('.t')).filter(Boolean).map(t => t.getBoundingClientRect().top);
+        if (firsts.length === kids.length && Math.max(...firsts) - Math.min(...firsts) > 3) add('error', 'align', `teks utama di ${nm(c)} tidak sejajar (selisih ${Math.round(Math.max(...firsts) - Math.min(...firsts))} px)`);
+      } else if (rs.some(r => Math.abs(r.left - rs[0].left) > 2)) add('error', 'align', `item ${nm(c)} tidak rata kiri`);
+    }
+    // flat: tanpa gradasi / bayangan / glow / blur
+    for (const e of [S.el, ...S.el.querySelectorAll('*')]) {
+      const c = getComputedStyle(e);
+      if (/gradient/.test(c.backgroundImage)) add('error', 'flat', `gradasi pada ${lb(e)} — desain wajib flat`);
+      if (c.boxShadow !== 'none' || c.textShadow !== 'none') add('error', 'flat', `bayangan/glow pada ${lb(e)} — desain wajib flat`);
+      if (/blur|drop-shadow/.test(c.filter + c.backdropFilter)) add('error', 'flat', `blur/drop-shadow pada ${lb(e)}`);
+    }
+    for (const { o, word } of brokenWords(S.el)) add('error', 'word-break', `kata "${word}" terbelah dua baris di ${lb(o)} — kolom terlalu sempit: pakai kata lebih pendek atau kurangi jumlah item`);
+    if (S.fit === 2) add('warn', 'dense', `isi padat — huruf diturunkan satu tingkat agar muat. Lebih rapi bila teks dipersingkat`);
+    if (window.__FONT_LOCAL__ && S === scenes[0]) add('warn', 'font-local', `font "${window.__FONT_LOCAL__}" tidak dibundel — tampilan bisa beda di komputer lain`);
+
+    /* ---------- 2. sampel sepanjang animasi ---------- */
+    for (let t = 0.05; t < S.dur - 0.05; t += 0.25) {
+      seek(S.start + t);
+      const b2 = blocks(S.el);
+      for (let i = 0; i < b2.length; i++) for (let j = i + 1; j < b2.length; j++) {
+        if (b2[i].contains(b2[j]) || b2[j].contains(b2[i])) continue;
+        if (ov(b2[i].getBoundingClientRect(), b2[j].getBoundingClientRect(), 4)) add('error', 'motion-overlap', `${lb(b2[i])} menabrak ${lb(b2[j])} saat animasi (${t.toFixed(2)}s)`);
+      }
+      const t2 = texts([S.el]);
+      for (let i = 0; i < t2.length; i++) for (let j = i + 1; j < t2.length; j++)
+        if (t2[i].o !== t2[j].o && ov(t2[i].r, t2[j].r, 2)) add('error', 'motion-overlap', `teks ${lb(t2[i].o)} melintasi ${lb(t2[j].o)} saat animasi (${t.toFixed(2)}s)`);
+    }
+
+    /* ---------- 3. subtitle ---------- */
+    if (capEl) for (const c of capChunks.filter(c => c.s >= S.start && c.s < S.start + S.dur)) {
+      seek((c.s + c.e) / 2);
+      const cr = capEl.getBoundingClientRect(), lh = parseFloat(getComputedStyle(capEl).lineHeight);
+      if (cr.height > lh * 2 + 40) add('error', 'caption', `subtitle > 2 baris: "${c.text.slice(0, 30)}"`);
+      for (const b of blocks(S.el)) if (ov(cr, b.getBoundingClientRect(), 1)) add('error', 'caption-overlap', `subtitle menutupi ${lb(b)}`);
     }
   }
   return out;
@@ -410,7 +568,17 @@ window.lint = () => {
   setupBackground(); setupChrome(); if (M.captions) setupCaptions();
   TL.scenes.forEach((sc, i) => scenes.push(buildScene(sc, i)));
   await document.fonts.ready;
+  // pastikan font bawaan benar-benar termuat (tanpa ini browser diam-diam memakai font sistem → layout beda)
+  const fam = (M.font && M.font.family) || 'Motion Sans';
+  const faces = [...document.fonts].filter(f => f.family.replace(/["']/g, '') === fam);
+  if (faces.length) {
+    for (const w of [500, 600, 700]) await document.fonts.load(`${w} 40px "${fam}"`);
+    if (!M.font || M.font.files) await document.fonts.load('400 34px "Motion Mono"');
+    const bad = faces.filter(f => f.status !== 'loaded');
+    if (bad.length) throw new Error(`font "${fam}" gagal dimuat (${bad.map(f => f.weight).join(',')}) — cek file font`);
+  } else window.__FONT_LOCAL__ = fam;
   await Promise.all([...document.images].map(im => im.decode().catch(() => {})));
+  fitScenes();
   seek(0);
   if (!RENDER) preview();
   window.__READY__ = true;

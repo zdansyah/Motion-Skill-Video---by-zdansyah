@@ -81,16 +81,22 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 `headline`, `suffix`/`prefix`, `max`, `items:[{label(≤20), value, cue}]`.
 
 ### `compare` — dua kolom
-`headline`, `left:{title(≤28), points[2–4 ≤60], cue}`, `right:{…}`. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
+`headline`, `left:{title(≤28), points[2–4 ≤60; portrait+subtitle ≤44], cue}`, `right:{…}`. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
 
 ### `split` — teks kiri, visual kanan
 `headline` (≤ 44), `lede`, `items:[{icon, text(≤70), cue}]` (0–4), dan `visual`:
 - `{"type":"icon","icon":"video","icons":["clock","target"],"cue":"v"}` (hingga 4 ikon satelit)
 - `{"type":"image","src":"assets/foto.jpg","cue":"v"}`
 - `{"type":"code","lines":["…"],"cue":"v"}` (1–9 baris, ≤ 34 kar., tampil per baris)
+- `{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — screenshot aplikasi dalam bingkai HP (screenshot tegak, ±9:19). `badge` ≤ 22 kar., muncul di dalam panel.
 
 ### `quote`
 `text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
 
 ## Contoh lengkap
 `examples/demo/storyboard.json` (13 scene, semua layout).
+
+## Batas tambahan agar teks tidak terbelah / bertumpuk
+- Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").
+- Portrait + subtitle: `bullets`/`steps`/`timeline` maks. 3 item.
+- Angka `stats` dihitung seperti tampil di layar (dengan titik ribuan): `1250000` + `Rp` = `Rp1.250.000` (11 kar.).

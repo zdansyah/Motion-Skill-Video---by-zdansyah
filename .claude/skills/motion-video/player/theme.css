@@ -4,7 +4,16 @@
    Type scale: 76 headline · 40 judul kartu · 34 isi · min 30
    Satu aksen + satu aksen kedua. Tidak ada elemen di luar grid.
    ============================================================ */
+/* Font DIBUNDEL bersama skill → render identik di Windows/Mac/Linux (tidak bergantung font terpasang).
+   Nama keluarga sendiri agar tidak tertukar dengan Inter yang mungkin terpasang di sistem. */
+@font-face{font-family:"Motion Sans";font-weight:500;font-display:block;src:url("/fonts/Inter-Medium.otf") format("opentype")}
+@font-face{font-family:"Motion Sans";font-weight:600;font-display:block;src:url("/fonts/Inter-SemiBold.otf") format("opentype")}
+@font-face{font-family:"Motion Sans";font-weight:700;font-display:block;src:url("/fonts/Inter-Bold.otf") format("opentype")}
+@font-face{font-family:"Motion Mono";font-weight:400;font-display:block;src:url("/fonts/JetBrainsMono-Regular.ttf") format("truetype")}
+
 *{box-sizing:border-box;margin:0;padding:0}
+/* token panjang (URL, nama domain, kata majemuk) dipatah di dalam kotaknya, tidak menembus ke elemen lain */
+#stage .t{overflow-wrap:anywhere;hyphens:manual}
 html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #viewport{position:absolute;inset:0;overflow:hidden}
 
@@ -15,7 +24,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
   --pad-x:120px; --pad-top:128px; --pad-bot:96px;
   position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
   background:var(--bg);color:var(--text);
-  font-family:var(--font,'Inter','Plus Jakarta Sans','Segoe UI','Helvetica Neue',Arial,system-ui,sans-serif);
+  font-family:var(--font,'Motion Sans',sans-serif);
   font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;
 }
 #stage.light{
@@ -38,7 +47,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .progress b{position:absolute;left:0;top:0;height:100%;width:0;background:var(--accent)}
 
 /* ---------- captions ---------- */
-.cap{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:6;max-width:1500px;text-align:center;
+.cap{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:64px;z-index:6;max-width:1500px;text-align:center;text-wrap:balance;
   font-size:40px;line-height:1.3;font-weight:600;padding:16px 40px;border-radius:22px;background:rgba(6,10,24,.72);color:#fff;
   opacity:0}
 #stage.light .cap{background:rgba(255,255,255,.92);color:#0B1226;box-shadow:var(--shadow)}
@@ -50,9 +59,9 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .page>.body{flex:1;min-height:0;display:flex;align-items:center}
 .eyebrow{font-size:30px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:20px;display:flex;align-items:center;gap:16px}
 .eyebrow::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--accent)}
-.hd{font-size:76px;line-height:1.08;font-weight:700;letter-spacing:-.028em}
-.hd.xl{font-size:112px;line-height:1.02;letter-spacing:-.035em}
-.lede{font-size:40px;line-height:1.42;font-weight:500;color:var(--muted)}
+.hd{font-size:76px;line-height:1.12;font-weight:700;letter-spacing:-.018em;text-wrap:balance}
+.hd.xl{font-size:112px;line-height:1.06;letter-spacing:-.02em}
+.lede{font-size:40px;line-height:1.42;font-weight:500;color:var(--muted);text-wrap:pretty}
 .hl{color:var(--accent)}
 .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .02em .16em;margin:-.04em -.02em -.16em}
 .wi{display:inline-block}
@@ -60,8 +69,8 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .surface{background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow)}
 .badge{width:88px;height:88px;border-radius:24px;flex:none;display:grid;place-items:center;font-size:48px;color:var(--accent);
   background:var(--tint)}
-.ct{font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.015em}
-.cx{font-size:34px;line-height:1.38;font-weight:500;color:var(--muted)}
+.ct{font-size:40px;line-height:1.18;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.cx{font-size:34px;line-height:1.38;font-weight:500;color:var(--muted);text-wrap:pretty}
 
 /* ---------- title / outro ---------- */
 .l-title{height:100%;display:grid;grid-template-columns:1040px 1fr;align-items:center;gap:48px}
@@ -78,13 +87,13 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 
 /* ---------- section ---------- */
 .l-section{height:100%;display:flex;align-items:center;gap:80px}
-.l-section .num{font-size:300px;line-height:.9;font-weight:700;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:3px var(--accent);flex:none;min-width:420px}
+.l-section .num{font-size:300px;line-height:.9;font-weight:700;letter-spacing:-.02em;color:transparent;-webkit-text-stroke:3px var(--accent);flex:none;min-width:420px}
 .l-section .txt{display:flex;flex-direction:column;gap:32px;padding-left:80px;border-left:4px solid var(--line)}
 
 /* ---------- bullets ---------- */
 .l-bullets{height:100%;display:grid;grid-template-columns:5fr 7fr;gap:88px;align-items:center}
 .l-bullets .lede{margin-top:28px}
-.l-bullets .hd,.l-split .hd{font-size:64px;line-height:1.1}
+.l-bullets .hd,.l-split .hd{font-size:64px;line-height:1.12}
 .stack{display:flex;flex-direction:column;gap:24px}
 .card{display:flex;align-items:center;gap:32px;padding:32px 40px}
 .card .tx{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -98,8 +107,8 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 
 /* ---------- stats ---------- */
 .stats{width:100%;display:grid;gap:40px}
-.tile{padding:56px 48px;min-height:440px;justify-content:center;display:flex;flex-direction:column;gap:20px}
-.tile .val{font-size:150px;line-height:1;font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile{padding:64px 48px;justify-content:flex-start;display:flex;flex-direction:column;gap:24px} /* rata atas: angka selalu sejajar walau label beda jumlah baris */
+.tile .val{font-size:150px;line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stats[data-n="1"] .val{font-size:200px}.stats[data-n="3"] .val{font-size:112px}
 .tile .lab{font-size:34px;line-height:1.3;font-weight:600;color:var(--muted)}
 
@@ -114,12 +123,17 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .panel.icon .big{font-size:300px;color:var(--accent)}
 .panel.icon .sat{position:absolute;width:112px;height:112px;border-radius:32px;display:grid;place-items:center;font-size:56px;color:var(--accent);background:var(--surface);border:1px solid var(--line)}
 .panel.icon .sat.s0{left:44px;top:48px}.panel.icon .sat.s1{left:572px;top:56px}.panel.icon .sat.s2{left:60px;top:460px}.panel.icon .sat.s3{left:560px;top:470px}
+.panel.phone{background:var(--tint);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:40px}
+.panel.phone .pill{flex:none;display:flex;align-items:center;gap:12px;padding:12px 28px;border-radius:999px;background:var(--accent);color:#fff;font-size:30px;font-weight:700;white-space:nowrap}
+.panel.phone .pill .ico{font-size:30px}
+.panel.phone .device{flex:1 1 0;min-height:0;aspect-ratio:9/19;border-radius:44px;border:12px solid var(--text);background:var(--surface);overflow:hidden;position:relative}
+.panel.phone .device img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
 .panel.image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .panel.code{background:#0B1020;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;place-items:unset;padding:48px;color:#E8ECFF}
 .panel.code .dots3{display:flex;gap:12px;margin-bottom:32px}
 .panel.code .dots3 i{width:18px;height:18px;border-radius:50%;background:#ff5f57}
 .panel.code .dots3 i:nth-child(2){background:#febc2e}.panel.code .dots3 i:nth-child(3){background:#28c840}
-.panel.code .ln{font-family:'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace;font-size:34px;line-height:1.7;white-space:pre}
+.panel.code .ln{font-family:'Motion Mono',monospace;font-size:32px;line-height:1.5;white-space:pre}
 
 /* ---------- compare ---------- */
 .cmp{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:56px;position:relative}
@@ -132,8 +146,9 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 
 /* ---------- quote ---------- */
 .l-quote{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:48px;max-width:1500px}
-.l-quote .mark{font-family:Georgia,'DejaVu Serif','Times New Roman',serif;font-size:240px;line-height:.8;font-weight:700;height:130px;color:var(--accent)}
-.l-quote .q{font-size:64px;line-height:1.2;font-weight:700;letter-spacing:-.025em}
+.l-quote .mark{height:92px;color:var(--accent)}
+.l-quote .mark svg{display:block}
+.l-quote .q{font-size:64px;line-height:1.22;font-weight:700;letter-spacing:-.015em;text-wrap:pretty}
 .l-quote .by{font-size:34px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:20px}
 .l-quote .by::before{content:"";width:56px;height:4px;border-radius:2px;background:var(--accent)}
 
@@ -167,14 +182,15 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .progress{top:0;bottom:auto}
 #stage.portrait .cap{bottom:300px;max-width:920px;font-size:44px}
 #stage.portrait .eyebrow{font-size:36px}
-#stage.portrait .hd{font-size:80px;line-height:1.1}
-#stage.portrait .hd.xl{font-size:104px;line-height:1.04}
+#stage.portrait .hd{font-size:80px;line-height:1.12}
+#stage.portrait .hd.xl{font-size:104px;line-height:1.08}
 #stage.portrait .lede{font-size:42px}
 #stage.portrait .ct{font-size:48px}
 #stage.portrait .cx{font-size:40px}
 #stage.portrait .pt{font-size:40px}
 #stage.portrait .pt .ico{font-size:44px}
 #stage.portrait .chip{font-size:40px}
+#stage.portrait .panel.phone .pill,#stage.portrait .panel.phone .pill .ico{font-size:36px}
 
 #stage.portrait .l-title{grid-template-columns:1fr;align-content:center;gap:72px}
 #stage.portrait .l-title .sub{max-width:none}
@@ -209,8 +225,10 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .panel.icon .sat.s2{left:44px;top:auto;bottom:44px}
 #stage.portrait .panel.icon .sat.s3{left:auto;top:auto;right:44px;bottom:44px}
 #stage.portrait .panel.code .ln{font-size:36px}
+#stage.portrait .panel.code{height:auto}
 
-#stage.portrait .cmp{grid-template-columns:1fr;gap:72px}
+#stage.portrait .cmp{grid-template-columns:1fr;gap:24px}
+#stage.portrait .vs{position:relative;left:auto;top:auto;margin:0;justify-self:center}
 #stage.portrait .col{min-height:0;padding:48px}
 #stage.portrait .col .tt{font-size:48px}
 
@@ -234,3 +252,68 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .bar .track{grid-area:tr;height:56px}
 #stage.portrait .page{justify-content:center;gap:64px}
 #stage.portrait .page>.body{flex:none}
+
+/* ============================================================
+   AUTO-FIT — dipasang runtime HANYA bila isi scene melewati zona aman.
+   fit1: jarak/padding dirapatkan (tetap kelipatan 8).  fit2: + huruf turun satu tingkat
+   (tidak pernah di bawah minimum 30 / 36 portrait). Masih meluap → lint gagal → kurangi teks.
+   ============================================================ */
+.w{max-width:100%}.wi{max-width:100%;overflow-wrap:anywhere}
+#stage .fit1 .page{gap:32px}
+#stage .fit1 .stack{gap:16px}
+#stage .fit1 .card{padding:24px 32px}
+#stage .fit1 .steps{gap:48px}
+#stage .fit1 .step{padding:40px 32px;min-height:0}
+#stage .fit1 .step .join{left:-44px}
+#stage .fit1 .tile{padding:40px;min-height:0}
+#stage .fit1 .pts{gap:16px;margin-top:24px}
+#stage .fit1 .col{padding:40px;gap:24px;min-height:0}
+#stage .fit1 .bars{gap:32px}
+#stage .fit1 .l-bullets .lede,#stage .fit1 .l-split .lede{margin-top:16px}
+#stage .fit1 .l-title .sub{margin-top:24px}
+#stage .fit1 .l-title .logo{margin-bottom:32px}
+#stage .fit1 .chips{margin-top:32px}
+#stage .fit1 .panel{height:560px}
+#stage.portrait .fit1 .page{gap:40px}
+#stage.portrait .fit1 .l-bullets,#stage.portrait .fit1 .l-split{gap:40px}
+#stage.portrait .fit1 .steps{gap:40px}
+#stage.portrait .fit1 .step{padding:32px}
+#stage.portrait .fit1 .step .join{top:-40px}
+#stage.portrait .fit1 .stats{gap:24px}
+#stage.portrait .fit1 .tile{padding:32px 40px}
+#stage.portrait .fit1 .cmp{gap:16px}
+#stage.portrait .fit1 .vs{width:76px;height:76px}
+#stage.portrait .fit1 .col{padding:40px;gap:24px}
+#stage.portrait .fit1 .itv{margin-bottom:40px}
+#stage.portrait .fit1 .itv .seg{bottom:-48px}
+#stage.portrait .fit1 .panel{height:440px}
+#stage.portrait .fit1 .l-title{gap:48px}
+#stage.portrait .fit1 .l-title .art{width:360px;height:360px}
+#stage.portrait .fit1 .l-title .art svg{transform:scale(.643)}
+#stage.portrait .fit1 .l-title .art .core{width:168px;height:168px;margin:-84px 0 0 -84px;font-size:80px;border-radius:48px}
+#stage.portrait .fit1 .bars{gap:32px}
+
+#stage .fit2 .hd{font-size:64px}
+#stage .fit2 .hd.xl{font-size:96px}
+#stage .fit2 .l-bullets .hd,#stage .fit2 .l-split .hd{font-size:56px}
+#stage .fit2 .lede{font-size:34px}
+#stage .fit2 .ct{font-size:36px}
+#stage .fit2 .cx,#stage .fit2 .pt,#stage .fit2 .tile .lab{font-size:30px}
+#stage .fit2 .l-quote .q{font-size:56px}
+#stage .fit2 .col .tt{font-size:40px}
+#stage .fit2 .panel{height:480px}
+#stage.portrait .fit2 .hd{font-size:68px}
+#stage.portrait .fit2 .hd.xl{font-size:88px}
+#stage.portrait .fit2 .lede{font-size:38px}
+#stage.portrait .fit2 .ct,#stage.portrait .fit2 .col .tt{font-size:42px}
+#stage.portrait .fit2 .cx,#stage.portrait .fit2 .pt,#stage.portrait .fit2 .tile .lab,#stage.portrait .fit2 .chip{font-size:36px}
+#stage.portrait .fit2 .l-quote .q{font-size:56px}
+#stage.portrait .fit2 .stats .val{font-size:112px}
+#stage.portrait .fit2 .bar .nm{font-size:40px}
+#stage.portrait .fit2 .panel{height:380px}
+#stage.portrait .fit2 .badge{width:80px;height:80px;font-size:44px}
+#stage.portrait .fit2 .step .no{width:80px;height:80px;font-size:40px}
+#stage.portrait .fit2 .step{grid-template-columns:80px 1fr}
+#stage .fit2 .card{padding:20px 28px;gap:28px}
+#stage .fit2 .badge{width:72px;height:72px;font-size:40px;border-radius:20px}
+#stage .panel.code{height:auto}

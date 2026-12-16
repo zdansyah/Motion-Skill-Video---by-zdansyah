@@ -12,8 +12,8 @@ Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-fra
 
 1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
 2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
-3. **Hanya layout dari pustaka.** 11 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render.
-4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
+3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 11 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
+4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter, **dibundel** di `player/fonts/` → tampilan sama di semua komputer), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
 5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
 
 ## Alur kerja
@@ -29,7 +29,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 4 | Validasi cepat | `validate video-saya` | error/peringatan batas karakter, ikon, cue |
 | 4b | **Anggaran waktu** (wajib bila user menyebut durasi/detik) | `plan video-saya` | perkiraan durasi & jumlah kata maks per scene vs target |
 | 5 | Suara + timeline | `audio video-saya` | `build/timeline.json`, `voice.wav`, tabel durasi |
-| 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** |
+| 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** (✗ = wajib diperbaiki, ⚠ = lihat di stills) |
 | 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
 | 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
 | 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
@@ -39,6 +39,20 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 **Wajib sebelum render final:** `lint` = OK dan Anda sudah **melihat contact sheet** (langkah 7) serta memperbaiki apa pun yang janggal. Jangan render 10 menit lalu baru menemukan teks salah.
 
 Kecepatan render terukur ±1× durasi video di 4 core (36 dtk video ≈ 29 dtk render di 1080p); video 10 menit ≈ 10–15 menit. Jalankan di background untuk video panjang dan beri tahu user. Render ulang scene yang tidak berubah tidak perlu TTS ulang (cache per teks+suara).
+
+## Anti-anomali — kenapa satu scene bisa "beda sendiri" dan cara mencegahnya
+
+Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mockup HP menimpa judul, judul terpotong, font atau warna latar berbeda, teks menempel/bertumpuk. Penyebabnya hampir selalu satu dari ini:
+
+| Penyebab | Pencegahan (wajib) |
+|---|---|
+| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk demo aplikasi pakai `split` + `visual.type:"phone"` (screenshot dalam bingkai HP, `badge` status di DALAM panel). Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
+| Elemen muncul/bergerak lalu **menabrak teks di tengah animasi** | `lint` menyampel tiap 0,25 dtk (`motion-overlap`) dan memeriksa ikon/gambar/panel/badge vs teks (`visual-overlap`). |
+| **Font sistem berbeda** (Inter tidak terpasang → font pengganti lebih lebar → teks membungkus beda, huruf menempel) | Font dibundel; runtime gagal keras bila font tidak termuat. Jangan mengganti `meta.font` tanpa file font. |
+| Teks terlalu panjang untuk kolom | Auto-fit (`fit1` rapatkan jarak → `fit2` turunkan huruf satu tingkat, tetap ≥ minimum) lalu `lint` menolak sisanya: `safe-area`, `text-overlap`, `word-break` (kata terbelah), `clipped`, `spacing`/`align` (jarak & perataan tidak konsisten). ⚠ `dense` = sudah dipadatkan otomatis — lebih rapi bila teks diringkas. |
+| Gaya per scene berbeda (warna, tema, gradasi) | Satu `meta.theme` + satu `meta.accent` untuk seluruh video; lint menolak gradasi/bayangan. |
+
+Setelah mengubah `player/theme.css` atau `player/runtime.js` (pengembang skill), jalankan **`python3 scripts/stress.py <folder-sementara>`**: semua layout × semua jumlah item × teks di batas maksimum × kedua format × dengan/tanpa subtitle harus lint OK.
 
 ## Panduan format
 
@@ -163,19 +177,20 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 - **Setiap item/elemen animasi wajib punya cue.** Tanpa cue, waktunya dibagi rata (tidak sinkron) dan `validate` memberi peringatan.
 - Urutan cue harus sama dengan urutan item. Hindari cue di 1 detik terakhir scene.
 - Elemen kepala (headline/title) muncul otomatis di awal; subtitle/lede/visual bisa diberi `subtitleCue`/`ledeCue`/`visual.cue`.
-- `*kata*` di judul = sorot gradien aksen (maks. 1–2 kata per judul).
+- `*kata*` di judul = sorot warna aksen (maks. 1–2 kata per judul).
 
 ### Ikon, logo, gambar
 - Ikon hanya dari `player/icons.json` (63 ikon: `check, zap, shield, users, clock, trending, rocket, bulb, target, chart, code, …`). Nama tak dikenal ditolak `validate`.
 - Warna: satu aksen saja (`meta.accent`); ambil dari logo/brand. `accent2` tidak lagi dipakai (flat). Logo wajib flat (tanpa gradien).
 - Logo: `meta.logo` (svg/png transparan, tinggi ≥ 72px) otomatis di pojok kanan-atas + halaman judul.
 - Gambar: `split` dengan `visual:{"type":"image","src":"assets/foto.jpg"}` (rasio ±760×640, di-crop *cover*). Jangan menaruh gambar di layout lain.
+- Screenshot aplikasi/HP: `split` dengan `visual:{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — bingkai HP flat, badge (≤ 22 kar.) selalu di dalam panel di atas HP, tidak menimpa judul.
 - Font kustom: `meta.font = {"family":"Poppins","files":{"400":"assets/f/p4.woff2","800":"assets/f/p8.woff2"}}`.
 
 ## Setelah build — yang harus Anda lakukan
 
 1. Baca output `audio`: tabel durasi + sumber timing. `boundaries` (edge) paling akurat; `anchored/estimated` (file sendiri/espeak) ±100–250 ms — cukup, tapi beri jarak antar cue ≥ 0,6 dtk.
-2. `lint` harus bersih. Jika ada ✗: ringkas teks / kurangi item / pecah scene, **bukan** mengecilkan font atau mematikan lint.
+2. `lint` harus bersih (tanpa ✗). Jika ada ✗: ringkas teks / ganti kata panjang / kurangi item / pecah scene, **bukan** mengecilkan font, mengubah CSS, atau mematikan lint. ⚠ `dense`/`cramped` → periksa scene itu di stills; sebaiknya ringkas.
 3. `stills` → **Read** setiap `sheet_N.png`. Periksa dengan `reference/qa-checklist.md` (teks terpotong, kesalahan ketik, ikon tak relevan, ruang kosong janggal).
 4. `render`. Laporan `VERIFIKASI` harus **LOLOS**: resolusi, jumlah frame, durasi audio = video (< 1 frame), SYNC AUDIT (onset suara tiap scene vs jadwal animasi), loudness ≈ −16 LUFS.
 5. **Jujur soal yang belum diperiksa** (mis. "video belum saya tonton utuh; saya cek contact sheet + audit otomatis"). Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.

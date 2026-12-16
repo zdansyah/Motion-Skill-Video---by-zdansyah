@@ -67,12 +67,11 @@ try {
   if (mode === 'lint') {
     const page = await openPage(browser, port);
     const issues = await page.evaluate('window.lint()');
-    if (!issues.length) console.log(`lint OK — ${TL.scenes.length} scene, layout bersih (safe area, tabrakan, font, overflow)`);
-    else {
-      for (const i of issues) console.log(`  ✗ [${i.scene}] ${i.kind}: ${i.msg}`);
-      console.log(`lint: ${issues.length} masalah — perbaiki storyboard lalu ulangi.`);
-      process.exitCode = 1;
-    }
+    const errs = issues.filter(i => i.level !== 'warn'), warns = issues.filter(i => i.level === 'warn');
+    for (const i of warns) console.log(`  ⚠ [${i.scene}] ${i.kind}: ${i.msg}`);
+    for (const i of errs) console.log(`  ✗ [${i.scene}] ${i.kind}: ${i.msg}`);
+    if (!errs.length) console.log(`lint OK — ${TL.scenes.length} scene: tidak ada teks bertumpuk/terpotong, jarak & perataan konsisten, aman sepanjang animasi` + (warns.length ? ` (${warns.length} peringatan)` : ''));
+    else { console.log(`lint: ${errs.length} masalah — perbaiki storyboard lalu ulangi.`); process.exitCode = 1; }
   } else if (mode === 'stills') {
     const dir = path.join(project, 'build', 'stills'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const page = await openPage(browser, port, 0.5);
