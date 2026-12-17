@@ -1,0 +1,1 @@
+AI menjalankan `build.py brand <video> --from ./web` (atau `init --from`) SEBELUM menulis storyboard, lalu menunjukkan ringkasan warna aksen, latar, font, dan logo beserta sumbernya. Tidak ada warna yang dikarang; `meta.palette` berasal dari proyek.

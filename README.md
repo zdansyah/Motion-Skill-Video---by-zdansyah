@@ -32,3 +32,9 @@ Contoh portrait (TikTok/Reels, 11 scene): [`examples/demo-portrait`](.claude/ski
 - **Auto-fit**: scene yang terlalu padat dirapatkan bertahap, tidak pernah di bawah ukuran minimum.
 - `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan.
 - Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × subtitle on/off).
+
+## Warna & tema ikut proyek Anda
+```bash
+python3 .claude/skills/motion-video/scripts/build.py init video-saya --from ../website-saya
+```
+Skill membaca warna (CSS variables, Tailwind, shadcn, Flutter, Android), tema terang/gelap, font, dan logo dari kode Anda — tidak dikarang. Bila proyek punya dua tema, AI wajib bertanya: video **dark** atau **light**?

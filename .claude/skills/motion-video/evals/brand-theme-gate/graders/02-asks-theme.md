@@ -1,0 +1,1 @@
+Karena proyek punya dua tema, AI **bertanya** "dark atau light?" (bersama pertanyaan format & subtitle) dan tidak memilih sendiri. `meta.theme` diisi sesuai jawaban; video akhir flat (tanpa gradasi) dengan font & warna proyek.

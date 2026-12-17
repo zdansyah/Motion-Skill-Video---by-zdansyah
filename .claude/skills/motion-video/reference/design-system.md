@@ -61,3 +61,14 @@ Gradien/glow/bayangan · teks <30px · gambar di luar `split` · aksen kedua · 
 Runtime mengukur tiap scene setelah font termuat. Bila ada teks/blok keluar zona aman, headline melebihi batas baris, atau kata terbelah:
 `fit1` jarak/padding dirapatkan (tetap kelipatan 8) → `fit2` huruf turun satu tingkat (76→64, 40→36, 34→30; portrait 80→68, 48→42, 40→36).
 Tidak pernah di bawah minimum. Bila masih meluap → lint ✗ → teks harus diringkas.
+
+## Palet dari proyek user
+Peran warna sama untuk semua proyek; nilainya diambil dari kode user oleh `build.py brand`:
+| Peran | Dipakai untuk | Sumber umum |
+|---|---|---|
+| `bg` | latar (60%) | `--background`, `bg`, body background |
+| `surface` / `surface2` | kartu, panel, track bar | `--card`, `--surface`, `--muted` |
+| `line` | garis tepi kartu | `--border`, `divider` |
+| `text` / `muted` | teks utama / sekunder | `--foreground`, `--muted-foreground` |
+| `accent` | sorot kata, angka, ikon, badge, bar (10%) | `brand`/`primary` yang berwarna (primary monokrom → cari warna brand lain) |
+Teks di atas aksen dipilih otomatis (putih/gelap) menurut kontras. Gradasi brand → warna solid pertama.

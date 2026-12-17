@@ -13,15 +13,17 @@
 | `title` | – | Judul video; jadi nama file `out/<judul>.mp4` |
 | `format` | **wajib** | `"landscape"` (1920×1080) atau `"portrait"` (1080×1920). **Tanyakan user dulu**; kosong/`null` ditolak `validate` |
 | `lang` | `id-ID` | Lokal pemformatan angka (`1.250` vs `1,250`) |
-| `theme` | `dark` | `dark` \| `light` |
-| `accent` | `#5B8CFF` | Satu-satunya warna aksen (hex). Pilih dari logo/brand. Kontras ≥ 4.5:1 terhadap latar. (`accent2` diabaikan; desain flat) |
+| `theme` | **wajib** | `"dark"` \| `"light"`. Ikut proyek user; bila proyek punya dua tema **tanyakan user**. `null` ditolak `validate` |
+| `palette` | dari `brand` | `{"light":{bg,surface,surface2,line,text,muted,accent}, "dark":{…}}` — hex solid, dibaca dari proyek user. Dicek kontras (teks ≥ 4.5:1) |
+| `brandSource`, `themeOptions` | dari `brand` | Folder proyek sumber & tema yang tersedia (bukti, jangan diisi manual) |
+| `accent` | – | Hanya bila tidak ada `palette`: satu warna aksen hex dari logo/brand user (menimpa aksen palet) |
 | `logo` | – | `assets/logo.svg|png` (transparan). Muncul kanan-atas & di title/outro |
 | `brand` | – | Teks pengganti logo |
 | `fps` | `30` | 24 / 25 / 30 / 60 |
 | `captions` | **wajib `true`/`false`** | Subtitle ucapan di bawah video. **Tanyakan user dulu**; `null`/kosong ditolak `validate`. `true` otomatis menyisakan ruang bawah |
 | `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
 | `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
-| `font` | Inter | `{"family":"X","files":{"400":"assets/x4.woff2","800":"assets/x8.woff2"}}` |
+| `font` | Inter (dibundel) | Diisi `brand` dari font proyek user: `{"family":"Poppins","files":{"500":"assets/fonts/…woff2","700":"…"}}` |
 | `tts` | lihat bawah | Provider & suara |
 | `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |
 | `pacing` | `{lead:.5, tail:.7, cueLead:.12}` | Hening awal/akhir scene (dtk) & berapa dtk elemen muncul *sebelum* kata |

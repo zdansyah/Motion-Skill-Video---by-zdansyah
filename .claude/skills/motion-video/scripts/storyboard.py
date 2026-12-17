@@ -101,6 +101,45 @@ def validate(sb, project):
     if not isinstance(meta.get("captions"), bool):
         errs.append("meta.captions belum diputuskan. TANYAKAN user: \"Mau pakai subtitle (teks ucapan) di video?\" "
                     "lalu isi true/false. Jangan menyalakan subtitle tanpa persetujuan user.")
+    # --- gerbang tema & identitas: ikut proyek user, bukan dikarang ---
+    pal = meta.get("palette") or {}
+    th = meta.get("theme")
+    if th not in ("dark", "light"):
+        if len(pal) >= 2:
+            errs.append("meta.theme belum diputuskan. Proyek user punya DUA tema (light & dark). TANYAKAN user: "
+                        "\"Videonya mau tema DARK atau LIGHT?\" lalu isi meta.theme \"dark\" atau \"light\".")
+        elif len(pal) == 1:
+            errs.append(f"meta.theme belum diisi. Proyek user hanya punya tema {list(pal)[0]} → isi \"{list(pal)[0]}\".")
+        else:
+            errs.append("meta.theme belum diisi (\"dark\"/\"light\"). Baca dulu proyek user: build.py brand <proyek> --from <folder-kode-user>; "
+                        "bila user tidak punya proyek/brand, TANYAKAN dark atau light.")
+    elif pal and th not in pal:
+        warns.append(f"meta.theme \"{th}\" tidak ada di proyek user (punya: {', '.join(pal)}) — warna diturunkan; pastikan user setuju")
+    if not pal and not meta.get("brandSource") and "examples" not in os.path.abspath(project).split(os.sep):
+        warns.append("warna belum dibaca dari proyek user (meta.palette kosong). Jika user punya website/aplikasi/kode: "
+                     "build.py brand <proyek> --from <folder>. Jika tidak, konfirmasi warna/logo ke user — jangan dikarang.")
+    if "examples" not in os.path.abspath(project).split(os.sep) and meta.get("brand") == "Motion Skill":
+        warns.append("nama/logo masih contoh bawaan skill — ganti dengan milik user")
+    import brand as BR
+    for name, tp in pal.items():
+        need = ("bg", "surface", "surface2", "line", "text", "muted", "accent")
+        miss = [k for k in need if k not in tp]
+        if miss:
+            errs.append(f"meta.palette.{name}: kurang {', '.join(miss)}")
+            continue
+        bad = [k for k in need if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(tp[k]))]
+        if bad:
+            errs.append(f"meta.palette.{name}: {', '.join(bad)} harus hex solid #RRGGBB (tanpa gradasi/transparansi)")
+            continue
+        c = {k: BR.parse_color(tp[k]) for k in need}
+        if BR.contrast(c["text"], c["bg"]) < 4.5:
+            errs.append(f"meta.palette.{name}: teks {tp['text']} vs latar {tp['bg']} kontras {BR.contrast(c['text'], c['bg']):.1f}:1 (< 4.5) — tidak terbaca")
+        if BR.contrast(c["muted"], c["bg"]) < 3.5:
+            errs.append(f"meta.palette.{name}: muted {tp['muted']} kontras {BR.contrast(c['muted'], c['bg']):.1f}:1 — terlalu samar")
+        if BR.contrast(c["accent"], c["bg"]) < 2:
+            errs.append(f"meta.palette.{name}: aksen {tp['accent']} nyaris tak terlihat di latar {tp['bg']}")
+    if meta.get("accent") and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(meta["accent"])):
+        errs.append("meta.accent harus hex solid #RRGGBB")
     for k in ("sfx",):
         if k in meta and not isinstance(meta[k], bool):
             errs.append(f"meta.{k} harus true/false")

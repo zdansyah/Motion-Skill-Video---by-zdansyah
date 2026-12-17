@@ -1,6 +1,6 @@
 ---
 name: motion-video
-description: Membuat video animasi bernarasi untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dalam format LANDSCAPE 16:9 (1920×1080, YouTube/presentasi) atau PORTRAIT 9:16 (1080×1920, TikTok/Reels/Shorts/Status), dari skrip/proyek memakai text-to-speech. Animasi menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi, audit sinkron otomatis. Selalu menanyakan format (portrait/landscape) dan subtitle sebelum membuat. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan/TikTok/Reels/Shorts/YouTube", "voice over", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
+description: Membuat video animasi bernarasi untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dalam format LANDSCAPE 16:9 (1920×1080, YouTube/presentasi) atau PORTRAIT 9:16 (1080×1920, TikTok/Reels/Shorts/Status), dari skrip/proyek memakai text-to-speech. Animasi menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi dengan warna, tema, font, dan logo yang DIBACA dari proyek user (CSS/Tailwind/shadcn/Flutter/Android), audit sinkron otomatis. Selalu menanyakan format (portrait/landscape), subtitle, dan tema dark/light bila proyek user punya dua tema. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan/TikTok/Reels/Shorts/YouTube", "voice over", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
 ---
 
 # Motion Video — skrip → suara → animasi → MP4 (landscape / portrait)
@@ -24,7 +24,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 |---|---------|----------|-------|
 | 0 | Cek alat (sekali) | `doctor .` | ffmpeg/node/playwright/edge-tts siap |
 | 1 | **Intake** — tanyakan hanya yang belum jelas (lihat bawah) | — | brief |
-| 2 | Buat proyek | `init video-saya` | `storyboard.json`, `assets/`, `audio/` |
+| 2 | Buat proyek **+ baca identitas proyek user** | `init video-saya --from <folder-kode-user>` (atau `brand video-saya --from …` kemudian) | `storyboard.json` berisi palet/tema/font/logo asli user + `brand.json` (bukti file:baris) |
 | 3 | **Tulis storyboard** dari skrip user (aturan di bawah) | edit `storyboard.json` | |
 | 4 | Validasi cepat | `validate video-saya` | error/peringatan batas karakter, ikon, cue |
 | 4b | **Anggaran waktu** (wajib bila user menyebut durasi/detik) | `plan video-saya` | perkiraan durasi & jumlah kata maks per scene vs target |
@@ -50,7 +50,7 @@ Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mock
 | Elemen muncul/bergerak lalu **menabrak teks di tengah animasi** | `lint` menyampel tiap 0,25 dtk (`motion-overlap`) dan memeriksa ikon/gambar/panel/badge vs teks (`visual-overlap`). |
 | **Font sistem berbeda** (Inter tidak terpasang → font pengganti lebih lebar → teks membungkus beda, huruf menempel) | Font dibundel; runtime gagal keras bila font tidak termuat. Jangan mengganti `meta.font` tanpa file font. |
 | Teks terlalu panjang untuk kolom | Auto-fit (`fit1` rapatkan jarak → `fit2` turunkan huruf satu tingkat, tetap ≥ minimum) lalu `lint` menolak sisanya: `safe-area`, `text-overlap`, `word-break` (kata terbelah), `clipped`, `spacing`/`align` (jarak & perataan tidak konsisten). ⚠ `dense` = sudah dipadatkan otomatis — lebih rapi bila teks diringkas. |
-| Gaya per scene berbeda (warna, tema, gradasi) | Satu `meta.theme` + satu `meta.accent` untuk seluruh video; lint menolak gradasi/bayangan. |
+| Gaya per scene berbeda / warna tidak cocok dengan brand user | Satu `meta.theme` + palet dari proyek user (`brand --from`) untuk seluruh video; lint menolak gradasi/bayangan. |
 
 Setelah mengubah `player/theme.css` atau `player/runtime.js` (pengembang skill), jalankan **`python3 scripts/stress.py <folder-sementara>`**: semua layout × semua jumlah item × teks di batas maksimum × kedua format × dengan/tanpa subtitle harus lint OK.
 
@@ -98,6 +98,16 @@ Dua jenis permintaan, keduanya ditangani agar hasil tidak gagal atau melar:
 
 Durasi scene hasil `targetDuration` **tepat ke frame**, sehingga titik waktu (mis. scene ke-3 mulai di 00:24.000) pasti sesuai permintaan. Jangan pernah memperpanjang video dengan menurunkan kecepatan suara atau mematikan fit; ubah teks atau target.
 
+## Identitas visual = milik proyek user (bukan karangan Anda)
+
+Video harus terasa satu keluarga dengan website/aplikasi user. **Sebelum menulis storyboard, periksa proyek user dulu:**
+
+1. Ada kode proyek (repo web, Next/React/Vue, Tailwind, shadcn, Flutter, Android, landing page HTML)? → `build.py brand <video> --from <folder>` (atau `init … --from`). Skrip membaca CSS variables, `.dark`/`[data-theme]`, Tailwind v3/v4 (`@theme`, oklch), shadcn (HSL), `theme.ts`/`colors.ts`, design tokens JSON, Flutter `Color(0xFF…)`/`darkTheme`, Android `colors.xml`/`values-night`, font (`next/font`, Google Fonts, `@font-face`, `--font-sans`, pubspec) dan logo — lalu menulis `meta.palette` per tema, logo, font ke storyboard. Font Google tanpa file lokal diunduh otomatis (bila internet ada).
+2. **Baca laporannya dan tunjukkan ringkasannya ke user** (warna aksen, latar, font, logo, sumbernya). Peran yang tidak ditemukan ditandai *turunan*; aksen "BAWAAN SKILL" artinya proyek tidak punya warna brand → **tanyakan**.
+3. Tidak ada kode? Ambil dari bahan user (logo, screenshot, brosur, website): warna dari logo/brand, bukan selera Anda. Tidak ada bahan sama sekali → tanyakan warna brand & logo; bila user menyerahkan, pakai bawaan skill dan **sebutkan** di laporan.
+4. Gradasi di brand **diratakan** ke warna solid dominan (video tetap flat). Logo bergradasi → minta versi flat, atau pakai dengan izin user.
+5. Satu video = satu tema + satu palet. Jangan mencampur, jangan menambah warna di luar palet (kecuali merah ✗ di `compare`).
+
 ## Gerbang keputusan — TANYAKAN dulu, jangan putuskan sendiri
 
 Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pakai `AskUserQuestion` bila tersedia; sertakan opsi "lewati, pakai rekomendasi"):
@@ -106,6 +116,7 @@ Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pak
    - Jangan menebak dari topik. `validate` menolak storyboard sampai `meta.format` diisi `"landscape"` atau `"portrait"` (nilai awal proyek baru = `null`).
    - Bila user menyebut platform, cukup konfirmasi: YouTube/presentasi/webinar/website → landscape; TikTok/Reels/Shorts/Status/Story → portrait.
    - Format menentukan ritme, bukan hanya ukuran — lihat *Panduan format* di bawah. Video yang sama untuk dua platform = dua storyboard terpisah (teks & ritme berbeda), bukan sekadar di-crop.
+0b. **Tema dark atau light?** — wajib ditanyakan **bila proyek user punya dua tema** (laporan `brand`: "proyek punya DUA tema"): *"Website/aplikasi Anda punya tema terang dan gelap — videonya mau DARK atau LIGHT?"*. Proyek hanya punya satu tema → pakai itu dan sebutkan. Tanpa proyek → tanyakan sekalian. `validate` menolak sampai `meta.theme` diisi `"dark"`/`"light"` (nilai awal = `null`). Palet tema terpilih diambil dari `meta.palette[theme]`.
 1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, subtitle per frasa di bawah**.
    - **Jangan pernah menyalakan subtitle/caption/transkrip di layar tanpa jawaban user.** `validate` menolak storyboard sampai `meta.captions` diisi `true`/`false` secara eksplisit (nilai awal proyek baru = `null`).
    - Bila "Ya": `meta.captions: true` (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
@@ -120,11 +131,11 @@ Pertanyaan yang jawabannya sudah jelas dari permintaan user tidak perlu ditanyak
 - **Tujuan & audiens** video, serta **durasi target** (menentukan jumlah scene: ±150 kata ≈ 1 menit). Apakah ada titik waktu yang harus tepat (timestamp)? Jika ya → bagian *Kontrol waktu*.
 - **Skrip**: sudah ada? Jika belum, tulis dari outline lalu minta user setujui *narasinya* dulu (revisi teks murah, revisi render mahal).
 - **Bahasa & suara**: default `edge` (gratis, perlu internet). Indonesia: `id-ID-ArdiNeural` (pria), `id-ID-GadisNeural` (wanita). Inggris: `en-US-AndrewNeural`, `en-US-AriaNeural`. Atau user punya rekaman/ElevenLabs → provider `files`.
-- **Brand**: logo (svg/png → `assets/`), warna aksen (hex), tema `dark` (default) atau `light`, nama brand.
+- **Brand**: diambil dari proyek user (`brand --from`). Yang tidak ada di proyek (logo, nama brand) baru ditanyakan.
 - **Baca bahan user dulu** (website, proyek, logo, foto, brosur): pakai warna, nama, dan aset aslinya. **Harga, tanggal, syarat, nama, angka diambil dari bahan user — jangan dikarang.** Jika belum ada, tulis placeholder jelas dan tandai di laporan.
 - Jangan memakai nama/logo merek pihak lain sehingga tampak seperti akun/produk resminya.
 
-Bila user tidak menjawab: pakai default (dark, aksen `#5B8CFF`/`#2DD4BF`, suara Ardi, tanpa musik) dan sebutkan di laporan.
+Bila user tidak menjawab: tema & warna tetap dari proyek user bila ada; bila tidak ada proyek, pakai default (dark, aksen `#5B8CFF`, suara Ardi, tanpa musik) **dan sebutkan di laporan**.
 
 ## Menulis storyboard
 
@@ -181,7 +192,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 
 ### Ikon, logo, gambar
 - Ikon hanya dari `player/icons.json` (63 ikon: `check, zap, shield, users, clock, trending, rocket, bulb, target, chart, code, …`). Nama tak dikenal ditolak `validate`.
-- Warna: satu aksen saja (`meta.accent`); ambil dari logo/brand. `accent2` tidak lagi dipakai (flat). Logo wajib flat (tanpa gradien).
+- Warna: dari `meta.palette[theme]` hasil `brand` (bg, surface, surface2, line, text, muted, accent). Tanpa proyek: satu aksen `meta.accent` dari logo/brand. Teks di atas aksen otomatis putih/gelap sesuai kontras. Jangan mengarang warna.
 - Logo: `meta.logo` (svg/png transparan, tinggi ≥ 72px) otomatis di pojok kanan-atas + halaman judul.
 - Gambar: `split` dengan `visual:{"type":"image","src":"assets/foto.jpg"}` (rasio ±760×640, di-crop *cover*). Jangan menaruh gambar di layout lain.
 - Screenshot aplikasi/HP: `split` dengan `visual:{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — bingkai HP flat, badge (≤ 22 kar.) selalu di dalam panel di atas HP, tidak menimpa judul.

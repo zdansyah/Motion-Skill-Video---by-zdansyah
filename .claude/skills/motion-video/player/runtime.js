@@ -512,6 +512,9 @@ window.lint = () => {
         if (firsts.length === kids.length && Math.max(...firsts) - Math.min(...firsts) > 3) add('error', 'align', `teks utama di ${nm(c)} tidak sejajar (selisih ${Math.round(Math.max(...firsts) - Math.min(...firsts))} px)`);
       } else if (rs.some(r => Math.abs(r.left - rs[0].left) > 2)) add('error', 'align', `item ${nm(c)} tidak rata kiri`);
     }
+    // gambar/logo rusak atau tidak termuat
+    for (const im of [...S.el.querySelectorAll('img'), ...(S === scenes[0] ? document.querySelectorAll('.chrome img') : [])])
+      if (!im.complete || im.naturalWidth === 0) add('error', 'image', `gambar gagal dimuat: ${decodeURIComponent(im.getAttribute('src') || '')} — cek file (SVG wajib punya xmlns & ukuran/viewBox)`);
     // flat: tanpa gradasi / bayangan / glow / blur
     for (const e of [S.el, ...S.el.querySelectorAll('*')]) {
       const c = getComputedStyle(e);
@@ -559,11 +562,17 @@ window.lint = () => {
   if (PORTRAIT) stage.classList.add('portrait');
   if (M.theme === 'light') stage.classList.add('light');
   if (M.captions) stage.classList.add('caps');
+  // palet dari proyek user (build.py brand) — satu tema untuk seluruh video
+  const pal = M.palette && M.palette[M.theme];
+  if (pal) for (const k of ['bg', 'surface', 'surface2', 'line', 'text', 'muted', 'accent']) if (pal[k]) stage.style.setProperty('--' + k, pal[k]);
   if (M.accent) stage.style.setProperty('--accent', M.accent);
-  if (M.accent2) stage.style.setProperty('--accent2', M.accent2);
+  // teks di atas warna aksen: putih atau gelap, mana yang lebih terbaca
+  const acc = getComputedStyle(stage).getPropertyValue('--accent').trim();
+  const L = hx => { const n = parseInt(hx.slice(1), 16), f = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+  if (/^#[0-9a-f]{6}$/i.test(acc)) { const la = L(acc); stage.style.setProperty('--on-accent', (1.05 / (la + 0.05)) >= ((la + 0.05) / 0.0575) ? '#FFFFFF' : '#0B1020'); }
   if (M.font && M.font.family) {
     const css = Object.entries(M.font.files || {}).map(([w, f]) => `@font-face{font-family:"${M.font.family}";font-weight:${w};src:url("${asset(f)}")}`).join('');
-    document.head.appendChild(h('style', null, css + `#stage{--font:"${M.font.family}",Inter,system-ui,sans-serif}`));
+    document.head.appendChild(h('style', null, css + `#stage{--font:"${M.font.family}","Motion Sans",sans-serif}`));
   }
   setupBackground(); setupChrome(); if (M.captions) setupCaptions();
   TL.scenes.forEach((sc, i) => scenes.push(buildScene(sc, i)));

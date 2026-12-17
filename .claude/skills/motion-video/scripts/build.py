@@ -2,7 +2,8 @@
 """Motion Video builder.
 
   build.py doctor   .                 cek alat yang dibutuhkan (ffmpeg, node, playwright, edge-tts, font)
-  build.py init     <project>         scaffold proyek baru
+  build.py brand    <project> --from <kode-proyek-user>   baca warna/tema/font/logo dari proyek user → storyboard
+  build.py init     <project>         scaffold proyek baru (--from <kode-proyek-user> sekaligus membaca brand)
   build.py validate <project>         cek storyboard (cepat, tanpa render)
   build.py script   <project>         ekspor naskah bersih → out/naskah.txt (--elevenlabs: + tag <break>)
   build.py plan     <project>         anggaran waktu: perkiraan durasi & jumlah kata vs targetDuration (sebelum TTS)
@@ -28,6 +29,7 @@ sys.path.insert(0, HERE)
 import storyboard as SB  # noqa: E402
 import tts as TTS  # noqa: E402
 import sfx as SFX  # noqa: E402
+import brand as BR  # noqa: E402
 
 SKILL = os.path.dirname(HERE)
 SR = 48000
@@ -160,8 +162,75 @@ def cmd_init(a):
     meta["format"] = None    # WAJIB: "landscape" | "portrait" — tanyakan user
     sb = {"meta": meta, "scenes": demo["scenes"][:2]}
     shutil.copy(os.path.join(SKILL, "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))  # placeholder, ganti logo user
+    meta["title"] = "Judul video"
+    meta.pop("brand", None)   # nama brand milik user, jangan bawa nama contoh skill
+    meta.pop("pronounce", None)
+    meta["theme"] = None      # WAJIB: "dark" | "light" — dari proyek user; tanyakan bila proyek punya dua tema
+    meta.pop("accent2", None)
     json.dump(sb, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    say(f"proyek dibuat di {p}  — edit storyboard.json lalu jalankan: build.py all {p}")
+    say(f"proyek dibuat di {p}")
+    if a.src:
+        cmd_brand(a)
+    else:
+        say("⚠ identitas visual belum dibaca. Jika ada kode/proyek user: build.py brand " + p + " --from <folder-proyek-user>")
+    say(f"lalu edit storyboard.json dan jalankan: build.py all {p}")
+
+
+# ----------------------------------------------------------------- brand
+def cmd_brand(a):
+    if not a.src:
+        sys.exit("pakai: build.py brand <proyek-video> --from <folder-kode-proyek-user>")
+    src = os.path.abspath(a.src)
+    if not os.path.isdir(src):
+        sys.exit(f"folder tidak ada: {src}")
+    o = BR.analyze(src)
+    f = os.path.join(a.project, "storyboard.json")
+    if not os.path.exists(f):
+        sys.exit(f"{f} belum ada — jalankan init dulu")
+    sb = json.load(open(f, encoding="utf-8"))
+    meta = sb["meta"]
+    pal = {k: o["themes"][k] for k in ("light", "dark") if o["hasLight" if k == "light" else "hasDark"]} or o["themes"]
+    meta["palette"] = pal
+    meta.pop("accent", None)
+    meta.pop("accent2", None)
+    meta["brandSource"] = src
+    meta["themeOptions"] = sorted(pal)
+    meta["theme"] = o["defaultTheme"] if not o["askTheme"] else None
+    # logo
+    if o["logos"]:
+        lg = o["logos"][0]
+        dst = os.path.join("assets", "logo" + os.path.splitext(lg)[1].lower())
+        os.makedirs(os.path.join(a.project, "assets"), exist_ok=True)
+        shutil.copy(lg, os.path.join(a.project, dst))
+        meta["logo"] = dst
+    elif meta.get("logo") == "assets/logo.svg":
+        meta.pop("logo", None)  # jangan pakai logo contoh skill sebagai logo user
+        o["notes"].append("logo tidak ditemukan — logo contoh dihapus; minta file logo ke user")
+    # font
+    fam, files = o["font"]["family"], dict(o["font"]["files"])
+    if fam and not files and not a.no_download:
+        files = BR.fetch_google_font(fam, os.path.join(a.project, "assets", "fonts"))
+        if files:
+            o["notes"].append(f"font {fam} diunduh dari Google Fonts ({', '.join(sorted(files))})")
+        else:
+            o["notes"].append(f"font {fam} tidak bisa diunduh — video memakai Inter bawaan (sebutkan ke user, atau minta file font)")
+    if fam and files:
+        fd = os.path.join(a.project, "assets", "fonts")
+        os.makedirs(fd, exist_ok=True)
+        rel = {}
+        for w, fp in files.items():
+            if os.path.dirname(os.path.abspath(fp)) != os.path.abspath(fd):
+                shutil.copy(fp, os.path.join(fd, os.path.basename(fp)))
+            rel[w] = os.path.join("assets", "fonts", os.path.basename(fp))
+        meta["font"] = {"family": fam, "files": rel}
+    else:
+        meta.pop("font", None)
+    json.dump(sb, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    json.dump(o, open(os.path.join(a.project, "brand.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    say(BR.report(o))
+    say(f"\n→ storyboard.json diperbarui: meta.palette ({', '.join(pal)}), logo, font. Laporan lengkap: brand.json")
+    if o["askTheme"]:
+        say("➜ TANYAKAN user: \"Proyek Anda punya tema terang dan gelap — videonya mau DARK atau LIGHT?\" lalu isi meta.theme")
 
 
 # ----------------------------------------------------------------- validate
@@ -355,7 +424,7 @@ def cmd_audio(a):
         cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
-    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "accent2", "logo", "brand", "captions", "font", "targetDuration")},
+    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration")},
           "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),
           "previewAudio": "build/audio_final.m4a", "scenes": out}
     json.dump(tl, open(os.path.join(b, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -461,16 +530,18 @@ def cmd_serve(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
+    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "brand", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
     ap.add_argument("project")
     ap.add_argument("--provider", help="override meta.tts.provider (edge|files|espeak|mock)")
     ap.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
     ap.add_argument("--png", action="store_true", help="frame PNG (lossless, lebih lambat)")
     ap.add_argument("--skip-lint", action="store_true")
+    ap.add_argument("--from", dest="src", help="brand/init: folder kode proyek user (sumber warna, tema, font, logo)")
+    ap.add_argument("--no-download", action="store_true", help="brand: jangan unduh font Google")
     ap.add_argument("--elevenlabs", action="store_true", help="script: sisipkan tag <break> tiap kalimat")
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
-    {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
+    {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "brand": cmd_brand, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
      "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve}[a.cmd](a)
 
 

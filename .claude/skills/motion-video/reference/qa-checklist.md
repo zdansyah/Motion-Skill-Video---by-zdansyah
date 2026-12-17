@@ -8,6 +8,8 @@
 
 ## A0. Gerbang keputusan
 - [ ] **Format (portrait/landscape) sudah ditanyakan** dan `meta.format` sesuai jawaban; ritme & panjang teks sesuai format (portrait: scene pendek, hook 1–3 dtk).
+- [ ] Identitas **dibaca dari proyek user** (`brand --from`) atau dari bahan user; ringkasan warna/font/logo sudah ditunjukkan ke user. Tidak ada warna karangan.
+- [ ] Bila proyek punya dua tema: **dark/light sudah ditanyakan**; `meta.theme` sesuai jawaban.
 - [ ] Subtitle sudah **ditanyakan** dan `meta.captions` sesuai jawaban (bukan tebakan).
 - [ ] Efek suara & musik sesuai jawaban user.
 - [ ] Harga/tanggal/syarat/nama/angka cocok dengan bahan user (tidak ada yang dikarang). Logo/nama bukan milik pihak lain.
