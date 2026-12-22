@@ -47,16 +47,34 @@ norm = lambda s: re.sub(r"[^\w]", "", s.lower())
 
 
 # ---------------------------------------------------------------- providers
+def _edge_network():
+    """edge-tts tidak membaca HTTPS_PROXY / SSL_CERT_FILE sendiri. Tanpa ini ia gagal di kantor/cloud yang memakai proxy.
+    CA tambahan hanya DITAMBAHKAN; verifikasi TLS tetap aktif. -> url proxy atau None"""
+    from urllib.request import getproxies, proxy_bypass
+    ca = os.environ.get("SSL_CERT_FILE")
+    if ca and os.path.isfile(ca):
+        try:
+            from edge_tts import network as nw  # edge-tts ≥ 7.3
+        except ImportError:
+            from edge_tts import communicate as nw
+        ctx = getattr(nw, "SSL_CTX", None) or getattr(nw, "_SSL_CTX", None)
+        if ctx:
+            ctx.load_verify_locations(ca)
+    return None if proxy_bypass("speech.platform.bing.com") else getproxies().get("https")
+
+
 def _edge(text, cfg, out_wav):
     try:
         import edge_tts
     except ImportError:
         raise SystemExit("edge-tts belum terpasang: pip install edge-tts")
 
+    proxy = _edge_network()
+
     async def go(mp3):
         com = edge_tts.Communicate(text, cfg.get("voice", "id-ID-ArdiNeural"), rate=cfg.get("rate", "+0%"),
                                    pitch=cfg.get("pitch", "+0Hz"), volume=cfg.get("volume", "+0%"),
-                                   boundary="WordBoundary")
+                                   boundary="WordBoundary", proxy=proxy)
         bounds = []
         with open(mp3, "wb") as f:
             async for ch in com.stream():

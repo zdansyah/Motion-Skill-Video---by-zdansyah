@@ -226,7 +226,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 5. **Jujur soal yang belum diperiksa** (mis. "video belum saya tonton utuh; saya cek contact sheet + audit otomatis"). Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.
 
 ## Troubleshooting singkat
-- `edge-tts gagal`: tidak ada internet / diblokir → pakai `--provider files` (taruh `audio/<id>.mp3`) atau `espeak`. `--provider mock` hanya untuk uji alur (suara sintetis, bukan ucapan).
+- `edge-tts gagal`: tidak ada internet / host `speech.platform.bing.com` diblokir (proxy `HTTPS_PROXY` & CA `SSL_CERT_FILE` sudah dipakai otomatis) → pakai `--provider files` (taruh `audio/<id>.mp3`) atau `espeak`. `--provider mock` hanya untuk uji alur (suara sintetis, bukan ucapan).
 - Kata dilafalkan salah → `meta.pronounce`, atau tulis ejaan fonetik di narasi (teks layar tetap benar karena terpisah).
 - `audio` menolak scene ("tidak muat di targetDuration") → pangkas narasi sesuai saran jumlah kata, atau naikkan target scene dan kurangi scene lain.
 - Cue terasa terlambat/terlalu awal → `meta.pacing.cueLead` (default 0.12; naikkan ke 0.2 agar visual lebih dulu).
