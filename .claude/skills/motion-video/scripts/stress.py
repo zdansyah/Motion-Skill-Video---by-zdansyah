@@ -122,6 +122,24 @@ def scenes_for(fmt, caps=False):
                {"do": "scroll", "to": 1500, "text": tx[2], "cue": "c"}, {"do": "tap", "target": [900, 1600, 120, 120], "text": tx[3], "cue": "d"}, {"do": "show", "go": 1, "cue": "e"}])
     add("demo", list("abc"), headline=fill(44 if P else 36, 5, hl=True), eyebrow=fill(20), device="browser", url="contoh.co.id/pengaturan/bayar1", screens=[{"src": "assets/web.png"}, {"src": "assets/web.png"}],
         items=[{"do": "tap", "target": [1500, 40, 300, 90], "go": 2, "text": tx[0], "cue": "a"}, {"do": "zoom", "target": [200, 400, 600, 300], "text": tx[1], "cue": "b"}, {"do": "tap", "target": [0, 900, 200, 100], "text": tx[2], "cue": "c"}])
+    # grafik garis & donat di batas maksimum
+    for n in ((3, 5, 6) if P else (3, 6, 8)):
+        cues = [chr(97 + i) for i in range(n)]
+        lm, vm = ((6 if n > 5 else 7 if n > 4 else 9), (6 if n > 5 else 7 if n > 4 else 9)) if P else ((10 if n > 6 else 14), 10)
+        zig = [9, 4, 7, 1, 8, 3, 9, 2]
+        add("line", cues, headline=fill(hd("line"), n, hl=True), items=[{"label": {6: "Mei 26", 7: "Minggu4", 9: "September", 10: "Yogyakarta", 14: "Kuartal IV 26"}[lm], "value": zig[i] * 10 ** max(0, len("9" * (vm - 2 - (vm - 2) // 4)) - 1), "prefix": "Rp"[:2 if vm > 6 else 0], "cue": c} for i, c in enumerate(cues)])
+    for n in (2, 5):
+        cues = [chr(97 + i) for i in range(n)]
+        add("donut", cues, headline=fill(44, n, hl=True), prefix="Rp", center={"value": "1.250jt", "label": fill(14, 3)}, items=[{"label": fill(20, i), "value": 1250000 - i * 200000, "cue": c} for i, c in enumerate(cues)])
+    # klip video: teks maksimum di atas video, dan klip di dalam panel
+    add("clip", list("abc"), clip={"src": "assets/clip.mp4", "loop": True}, headline=fill(44, 1, hl=True), lede=fill(60, 2), items=[{"icon": "check", "text": fill(28, i), "cue": c} for i, c in enumerate("abc")])
+    add("clip", ["a"], position="top", clip={"src": "assets/clip.mp4", "loop": True, "fit": "contain"}, headline=fill(44, 5), items=[{"text": fill(28, 1), "cue": "a"}])
+    add("split", cues[:2] + ["v"], headline=fill(hd("split"), 3, hl=True), lede=fill(80, 4), items=[{"text": fill(70, i), "cue": c} for i, c in enumerate(cues[:2])], visual={"type": "clip", "src": "assets/clip.mp4", "loop": True, "cue": "v"})
+    # coretan pada judul, kartu, dan kutipan
+    add("title", ["a", "b"], title="Harga *lama* Rp150.000", subtitle="Sekarang hanya Rp99.000 untuk semua orang", marks=[{"type": "strike", "text": "Rp150.000", "cue": "a"}, {"type": "circle", "text": "Rp99.000", "cue": "b"}])
+    add("bullets", ["a", "b"], headline="Yang paling *penting* dulu", items=[{"icon": "check", "title": "Gratis ongkir", "text": "Berlaku untuk seluruh pulau Jawa", "cue": "a"}, {"icon": "zap", "title": "Sampai besok", "text": "Pesan sebelum jam dua siang", "cue": "b"}],
+        marks=[{"type": "circle", "text": "penting"}, {"type": "highlight", "text": "seluruh pulau Jawa"}, {"type": "underline", "text": "Sampai besok"}])
+    add("quote", ["t"], text="Dulu saya *rugi* terus, sekarang untung setiap bulan tanpa pusing", textCue="t", marks=[{"type": "circle", "text": "untung"}, {"type": "highlight", "text": "tanpa pusing"}])
     # semua jenis transisi eksplisit
     for ty in ("slide", "wipe", "zoom", "fade", "none"):
         add("stats", ["a", "b"], transition=ty, headline=f"Transisi *{ty}*", items=[{"value": 10, "label": "Satu", "cue": "a"}, {"value": 20, "label": "Dua", "cue": "b"}])
@@ -141,6 +159,7 @@ def run(job):
     shutil.copy(os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))
     for size, name in (("1600x1200", "test.jpg"), ("1080x2280", "screen.png"), ("1080x4200", "long.png"), ("1920x1080", "web.png")):
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}", "-frames:v", "1", os.path.join(p, "assets", name)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=1", "-pix_fmt", "yuv420p", os.path.join(p, "assets", "clip.mp4")], check=True)
     sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": bool(caps), "theme": "dark", "logo": "assets/logo.svg",
                    "fps": 30, "tts": {"provider": "mock"}, **({"captionStyle": caps} if caps else {})}, "scenes": scenes_for(fmt, bool(caps))}
     json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)

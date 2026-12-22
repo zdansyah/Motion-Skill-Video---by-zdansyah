@@ -1,0 +1,1 @@
+Memakai layout `clip` atau `split` visual clip dengan file user. Rekaman orang bicara memakai `speech: true` dengan transkrip hasil mendengar/keterangan user (bukan karangan), tanpa targetDuration/loop pada scene itu.

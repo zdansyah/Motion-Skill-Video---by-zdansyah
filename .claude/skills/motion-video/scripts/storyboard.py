@@ -8,13 +8,13 @@ CUE_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)\]\]")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = set(json.load(open(os.path.join(HERE, "..", "player", "icons.json"))).keys())
 
-LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro", "kinetic", "demo"]
+LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro", "kinetic", "demo", "line", "donut", "clip"]
 TRANSITIONS = ("auto", "slide", "wipe", "zoom", "fade", "morph", "none")
 MORPH_FROM = ("title", "bullets", "steps", "stats", "split", "compare")  # layout yang punya kotak/ikon untuk disambung
 MORPH_TO = ("split", "title", "outro")  # layout yang punya panel/ikon besar sebagai tujuan
 
 # batas karakter supaya teks selalu muat di grid (lint browser tetap jadi hakim terakhir)
-HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44, "demo": 44}
+HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44, "demo": 44, "line": 64, "donut": 44}
 BY_N = {  # (title_max, text_max) berdasarkan jumlah item
     "steps": {2: (40, 120), 3: (30, 90), 4: (24, 60)},
     "timeline": {3: (30, 90), 4: (24, 60), 5: (18, 44)},
@@ -22,8 +22,9 @@ BY_N = {  # (title_max, text_max) berdasarkan jumlah item
 VALUE_MAX = {1: 10, 2: 7, 3: 6}
 # kata terpanjang yang muat utuh di judul kolom sempit (landscape); lebih panjang → kata terbelah dua baris
 WORD_MAX = {"steps": {4: 13}, "timeline": {4: 16, 5: 13}}
-COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "kinetic": (1, 6), "demo": (1, 5)}
+COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "kinetic": (1, 6), "demo": (1, 5), "line": (3, 8), "donut": (2, 5), "clip": (0, 3)}
 DEV_RATIO = {"phone": 2.05, "browser": 9 / 16}  # tinggi/lebar layar demo; sama dengan runtime.js & theme.css
+MARKS = ("circle", "underline", "highlight", "strike")  # coretan pada kata (field `marks`)
 TAP = 0.65  # detik dari kursor mulai bergerak (cue) sampai klik
 
 
@@ -43,6 +44,94 @@ def image_size(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path], capture_output=True, text=True)
     m = re.match(r"(\d+)x(\d+)", r.stdout)
     return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def video_info(path):
+    """{w, h (setelah rotasi), dur, audio, hdr} atau None bila bukan video."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,color_transfer,color_space,duration:stream_side_data=rotation:format=duration", "-of", "json", path], capture_output=True, text=True)
+    try:
+        j = json.loads(r.stdout)
+        v = next(s for s in j["streams"] if s.get("codec_type") == "video" and s.get("width"))
+        dur = float(v.get("duration") or j["format"]["duration"])
+    except (ValueError, KeyError, StopIteration):
+        return None
+    w, h = v["width"], v["height"]
+    if any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in v.get("side_data_list", [])):
+        w, h = h, w
+    return {"w": w, "h": h, "dur": dur, "audio": any(s.get("codec_type") == "audio" for s in j["streams"]), "cs": v.get("color_space") or "unknown", "hdr": v.get("color_transfer") in ("arib-std-b67", "smpte2084")}
+
+
+def clip_of(sc):
+    """Objek klip video pada scene (layout `clip`, atau `split` dengan visual.type clip), atau None."""
+    if sc.get("layout") == "clip":
+        return sc.get("clip")
+    v = sc.get("visual") or {}
+    return v if sc.get("layout") == "split" and v.get("type") == "clip" else None
+
+
+def check_clip(sc, project, tokens, P, E, W):
+    c = clip_of(sc)
+    if not isinstance(c, dict) or not c.get("src"):
+        return E("clip butuh `src` = file video asli user, mis. {\"src\":\"assets/toko.mp4\"}")
+    f = os.path.join(project, c["src"])
+    vi = video_info(f) if os.path.isfile(f) else None
+    if not vi or vi["dur"] < 0.2:
+        return E(f"clip.src tidak ditemukan / bukan video: {c['src']}")
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    a, b = c.get("from", 0), c.get("to", vi["dur"])
+    if not num(a) or not num(b) or not 0 <= a < b or b > vi["dur"] + 0.05:
+        return E(f"clip from/to harus detik di dalam video (0–{vi['dur']:.1f}) dan from < to")
+    if not num(c.get("volume", 0)) or not 0 <= c.get("volume", 0) <= 1:
+        E("clip.volume harus 0–1 (bawaan 0 = tanpa suara)")
+    for k in ("loop", "speech"):
+        if k in c and not isinstance(c[k], bool):
+            E(f"clip.{k} harus true/false")
+    if c.get("fit") not in (None, "cover", "contain"):
+        E('clip.fit harus "cover" (penuh, tepi terpotong) atau "contain" (utuh)')
+    if c.get("align") not in (None, "center", "top", "bottom", "left", "right"):
+        E("clip.align harus center | top | bottom | left | right")
+    if (c.get("volume") or c.get("speech")) and not vi["audio"]:
+        E(f"{c['src']} tidak punya suara — hapus volume/speech")
+    if c.get("speech"):
+        if not tokens:
+            E("clip.speech: isi `narration` dengan transkrip ucapan di video (jadi subtitle & cue)")
+        elif not 0.8 <= len(tokens) / (b - a) <= 5:
+            W(f"transkrip {len(tokens)} kata untuk {b - a:.1f} dtk video — periksa from/to dan transkripnya")
+        if sc.get("targetDuration") or c.get("loop") or c.get("cue"):
+            E("clip.speech tidak bisa digabung dengan targetDuration/loop/cue (gerak bibir harus pas dengan suara)")
+    if vi["w"] / vi["h"] > 1.2 and P and sc["layout"] == "clip" and c.get("fit") != "contain":
+        W("video mendatar di layar portrait: sisi kiri-kanan terpotong — cek `align`, atau pakai split dengan visual clip")
+    if vi["w"] / vi["h"] < 0.9 and not P and sc["layout"] == "clip" and c.get("fit") != "contain":
+        W("video tegak di layar landscape: atas-bawah terpotong banyak — lebih baik split dengan visual clip")
+
+
+def scene_strings(node, skip=("narration", "marks", "src", "id", "cue", "chapter", "url")):
+    """Semua teks yang tampil di scene (tanda *sorot* dibuang)."""
+    if isinstance(node, str):
+        return [" ".join(node.replace("*", "").split())]
+    if isinstance(node, list):
+        return [s for x in node for s in scene_strings(x)]
+    if isinstance(node, dict):
+        return [s for k, v in node.items() if k not in skip and not k.endswith("Cue") for s in scene_strings(v)]
+    return []
+
+
+def check_marks(sc, E):
+    ms = sc["marks"]
+    if not isinstance(ms, list) or not 1 <= len(ms) <= 3 or not all(isinstance(m, dict) for m in ms):
+        return E("marks harus daftar 1–3 coretan [{\"type\":\"circle\",\"text\":\"…\",\"cue\":\"x\"}]")
+    pool = [s.lower() for s in scene_strings(sc)]
+    for j, m in enumerate(ms):
+        if m.get("type") not in MARKS:
+            E(f"marks[{j + 1}].type harus {' | '.join(MARKS)}")
+        t = " ".join(str(m.get("text", "")).split())
+        whole = re.compile(r"(?<!\w)" + re.escape(t.lower()) + r"(?!\w|[.,]\d)")  # kata utuh: "Rp99" tidak boleh mengenai separuh "Rp99.000"
+        if m.get("cue") is not None and not isinstance(m["cue"], str):
+            E(f"marks[{j + 1}].cue harus teks nama penanda, mis. \"x\"")
+        if not t or not any(whole.search(s) for s in pool):
+            E(f"marks[{j + 1}].text '{t}' tidak ada (sebagai kata utuh) di teks scene ini — tulis persis seperti di layar")
+        elif len(t) > 28:
+            E(f"marks[{j + 1}].text > 28 karakter — coret kata kuncinya saja")
 
 
 def check_demo(sc, project, P, CAPS, E, W):
@@ -283,7 +372,7 @@ def validate(sb, project):
             E(f"layout '{lay}' tidak dikenal. Pilih: {', '.join(LAYOUTS)}")
             continue
         tokens, cues = parse_narration(sc.get("narration", ""))
-        if not tokens and not sc.get("hold"):
+        if not tokens and not sc.get("hold") and lay != "clip":
             E("narration kosong dan tidak ada `hold` (detik)")
         risky = risky_speech(tokens, meta.get("pronounce"), meta.get("lang", "id"))
         if risky:
@@ -338,6 +427,8 @@ def validate(sb, project):
                 hi = 4
             if P and lay == "split":
                 hi = 3
+            if P and lay == "line":
+                hi = 6
             if P and CAPS and lay in ("bullets", "steps", "timeline", "bars"):
                 hi = 5 if lay == "bars" else 3  # portrait + subtitle: ruang vertikal tinggal ±1100px
             if not (lo <= len(items) <= hi):
@@ -395,6 +486,43 @@ def validate(sb, project):
                 E(f"item {j+1}: text terlalu panjang")
             if lay == "timeline" and len(it.get("label", "")) > 12:
                 E(f"item {j+1}: label > 12 karakter")
+        if lay == "clip" or clip_of(sc):
+            check_clip(sc, project, tokens, P, E, W)
+        if lay == "clip":
+            if len(hd) > 44:
+                E(f"headline {len(hd)} karakter (maks 44)")
+            if len(sc.get("lede", "")) > 60:
+                E("lede > 60 karakter untuk clip")
+        if "marks" in sc:
+            check_marks(sc, E)
+        if lay in ("line", "donut"):
+            vals = [it.get("value") for it in items]
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+                E("tiap item wajib ada `value` (angka)")
+            elif lay == "line":
+                lm = (6 if n > 5 else 7 if n > 4 else 9) if P else (10 if n > 6 else 14)
+                vm = (6 if n > 5 else 7 if n > 4 else 9) if P else 10
+                for j, it in enumerate(items):
+                    if not it.get("label") or len(it["label"]) > lm:
+                        E(f"item {j+1}: label wajib, maks {lm} karakter untuk {n} titik")
+                    shown = shown_value({**{k: sc[k] for k in ("prefix", "suffix", "decimals") if k in sc}, **it}, meta.get("lang", "id"))
+                    if len(shown) > vm:
+                        E(f"item {j+1}: nilai '{shown}' terlalu panjang (maks {vm}) — pakai satuan ringkas (jt, rb)")
+                if len(set(vals)) == 1:
+                    W("semua nilai sama — grafik garis jadi datar; pakai stats")
+                if "min" in sc and (not isinstance(sc["min"], (int, float)) or sc["min"] >= min(vals)):
+                    E("min harus angka lebih kecil dari semua value")
+            else:
+                for j, it in enumerate(items):
+                    if not it.get("label") or len(it["label"]) > 20:
+                        E(f"item {j+1}: label wajib, maks 20 karakter")
+                if min(vals, default=1) <= 0:
+                    E("donat: semua value harus > 0")
+                if sc.get("suffix") == "%" and sum(vals) > 100.5:
+                    E(f"donat: jumlah {sum(vals):g}% melebihi 100%")
+                c = sc.get("center")
+                if c is not None and (not isinstance(c, dict) or not c.get("value") or len(str(c["value"])) > 7 or len(c.get("label", "")) > 14):
+                    E("center: {\"value\": teks ≤ 7, \"label\": ≤ 14}")
         if lay == "demo":
             check_demo(sc, project, P, CAPS, E, W)
         if lay == "compare":
@@ -419,8 +547,8 @@ def validate(sb, project):
                 E(f"quote text > {110 if P else 140} karakter")
         if lay == "split":
             v = sc.get("visual") or {}
-            if v.get("type", "icon") not in ("icon", "image", "code", "phone"):
-                E("visual.type: icon | image | code | phone")
+            if v.get("type", "icon") not in ("icon", "image", "code", "phone", "clip"):
+                E("visual.type: icon | image | code | phone | clip")
             if v.get("type") == "phone":
                 if len(v.get("badge", "")) > 22:
                     E("visual.badge > 22 karakter")
@@ -450,10 +578,12 @@ def validate(sb, project):
         for name in cues:
             if name not in used:
                 W(f"marker [[{name}]] di narasi tidak dipakai elemen mana pun")
-        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "kinetic", "demo"):
+        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "kinetic", "demo", "donut", "clip"):
             miss = [j + 1 for j, it in enumerate(items) if "cue" not in it and not (lay == "kinetic" and j == 0)]
             if miss:
                 W(f"item {miss} tanpa cue → waktunya ditebak rata. Tambahkan [[cue]] di narasi agar tepat dengan suara")
+        if lay == "line" and tokens and not any("cue" in it for it in items):
+            W("grafik garis tanpa cue → beri [[cue]] minimal di titik yang disebut narasi (titik lain mengisi sendiri di antaranya)")
         if lay == "compare" and tokens:
             for side in ("left", "right"):
                 if "cue" not in (sc.get(side) or {}):

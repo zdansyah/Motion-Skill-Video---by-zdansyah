@@ -80,6 +80,25 @@ const late = (S, c, it) => { const x = c.querySelector('.cx, .lab'), at = A(it.t
 const A = (v, dflt) => (typeof v === 'number' ? v : dflt);
 const fmtNum = (v, dec, group = true) => new Intl.NumberFormat(M.lang || 'id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: group }).format(v);
 
+/* ---------- klip video user ----------
+   build.py sudah memecah klip jadi gambar per frame; di sini cukup menggambar frame yang tepat untuk waktu `local`.
+   Gambar didekode asinkron → render menunggu framesReady() sebelum memotret, jadi tidak ada frame telat. */
+const PEND = []; let NOCLIP = false;
+window.framesReady = () => Promise.all(PEND.splice(0));
+function clipView(S, c) {
+  const cv = h('canvas', 'clipv'); cv.width = c.w; cv.height = c.h; cv.style.objectFit = c.fit || 'cover'; cv.style.objectPosition = c.align || 'center';
+  const g = cv.getContext('2d', { alpha: false }); let want = -1;
+  S.ticks.push(local => {
+    let k = Math.floor((local - c.off) * TL.fps + 0.01); k = c.loop ? ((k % c.n) + c.n) % c.n : clamp(k, 0, c.n - 1);
+    if (NOCLIP || k === want) return; want = k;
+    const im = new Image(); im.src = asset(`${c.dir}/${String(k + 1).padStart(5, '0')}.jpg`);
+    const p = im.decode().then(() => { if (want === k) g.drawImage(im, 0, 0, c.w, c.h); });
+    if (RENDER) PEND.push(p); else p.catch(() => {});
+  });
+  busy(S, Math.max(c.off, -1), c.loop ? S.dur + 9 : c.n / TL.fps);
+  return cv;
+}
+
 /* ---------- headline block used by most layouts ---------- */
 function head(S, d, wrap) {
   const box = h('div', 'hd-wrap blk');
@@ -187,6 +206,8 @@ L.split = (S, d, root) => {
   let panel;
   if (v.type === 'image') {
     panel = h('div', 'panel image blk surface'); const im = h('img'); im.src = asset(v.src); panel.appendChild(im);
+  } else if (v.type === 'clip') {
+    panel = h('div', 'panel image blk surface'); panel.appendChild(clipView(S, v));
   } else if (v.type === 'phone') {
     // mockup HP: screenshot di dalam bingkai; badge status (mis. "Tersambung") DI DALAM panel, tidak pernah melayang di atas judul
     panel = h('div', 'panel phone blk');
@@ -291,6 +312,74 @@ L.bars = (S, d, root) => {
     tick(S, at + 0.1, 1.1, p => { vl.textContent = pre + fmtNum(it.value * p, dec) + suf; });
   });
   body.appendChild(g); page.appendChild(body); root.appendChild(page);
+};
+
+/* grafik garis: garis digambar sampai ke titik yang sedang diucapkan. Satu seri; teks memakai warna teks, warna aksen hanya untuk garisnya */
+L.line = (S, d, root) => {
+  const page = h('div', 'page'); head(S, d, page);
+  const items = d.items || [], n = items.length, W = PORTRAIT ? 856 : 1680, Hh = PORTRAIT ? (M.captions ? 620 : 720) : (M.captions ? 440 : 540), top = 96, bot = 76;
+  const body = h('div', 'body'), c = h('div', 'lc blk'); c.style.width = W + 'px'; c.style.height = Hh + 'px';
+  const vs = items.map(i => i.value), hi = Math.max(...vs), lo = Math.min(...vs), base = d.min != null ? d.min : Math.min(0, lo), y0 = Hh - bot, cw = W / n;
+  const P = items.map((it, i) => [cw * (i + 0.5), y0 - (it.value - base) / ((hi - base) || 1) * (y0 - top)]);
+  const len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const dstr = 'M' + P.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
+  c.innerHTML = `<svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}"><path class="ar" d="${dstr}L${P[n - 1][0]} ${y0}L${P[0][0]} ${y0}Z"/><line class="ax" x1="0" x2="${W}" y1="${y0}" y2="${y0}"/><path class="ln" d="${dstr}"/></svg>`;
+  const ar = c.querySelector('.ar'), ln = c.querySelector('.ln'), ats = items.map(i => A(i.at, 1));
+  ln.style.strokeDasharray = `${len[n - 1]} ${len[n - 1] + 9}`;
+  // nilai ditulis di titik yang disebut narasi + awal, akhir, dan puncak — bukan di semua titik
+  const say = i => n <= 4 || !items[i].auto || i === 0 || i === n - 1 || vs[i] === hi, dec = d.decimals || 0;
+  const arr = [ats[0]]; for (let i = 1; i < n; i++) arr.push(Math.max(ats[i], arr[i - 1]) + 0.4);   // garis berangkat saat titiknya disebut, tiba 0,4 dtk kemudian
+  const arrive = i => arr[i];
+  items.forEach((it, i) => {
+    const x = h('div', 'lx t' + (i === n - 1 ? ' on' : ''), esc(it.label)); x.style.cssText = `left:${P[i][0] - cw / 2}px;width:${cw}px;top:${y0 + 16}px`; c.appendChild(x); R(S, x, 'fade', H(S, 0.45), 0.5);
+    const dot = h('div', 'ld'); dot.style.cssText = `left:${P[i][0]}px;top:${P[i][1]}px`; c.appendChild(dot); R(S, dot, 'pop', arrive(i), 0.4);
+    if (!say(i)) return;
+    const valley = i > 0 && i < n - 1 && vs[i] < vs[i - 1] && vs[i] < vs[i + 1] && y0 - P[i][1] > 90;
+    const v = h('div', 'lv t' + (i === n - 1 ? ' on' : ''), esc((it.prefix || d.prefix || '') + fmtNum(it.value, it.decimals ?? dec, it.group !== false) + (it.suffix || d.suffix || '')));
+    v.dataset.x = P[i][0]; v.style.top = P[i][1] + (valley ? 22 : i === n - 1 ? -96 : -78) + 'px'; c.appendChild(v); R(S, v, 'fade', arrive(i), 0.35);
+  });
+  S.after.push(() => c.querySelectorAll('.lv').forEach(v => { v.style.left = clamp(+v.dataset.x - v.offsetWidth / 2, 0, W - v.offsetWidth) + 'px'; }));
+  for (let i = 1; i < n; i++) busy(S, arr[i] - 0.4, 0.45);
+  S.lastEnd = Math.max(S.lastEnd, arrive(n - 1) + 0.4);
+  S.ticks.push(local => {
+    let L_ = 0, X = P[0][0];
+    for (let i = 1; i < n; i++) { const p = easeIO(clamp((local - arr[i] + 0.4) / 0.4)); if (p > 0) { L_ = len[i - 1] + (len[i] - len[i - 1]) * p; X = P[i - 1][0] + (P[i][0] - P[i - 1][0]) * p; } }
+    ln.style.strokeDashoffset = (len[n - 1] - L_).toFixed(2); ln.style.opacity = L_ > 0 ? 1 : 0;
+    ar.style.clipPath = `inset(0 ${(P[n - 1][0] - X).toFixed(1)}px 0 0)`; ar.style.opacity = L_ > 0 ? 1 : 0;
+  });
+  body.appendChild(c); page.appendChild(body); root.appendChild(page);
+};
+
+/* donat: bagian dari keseluruhan. Satu warna aksen, tua → muda sesuai urutan; angka langsung di keterangannya */
+L.donut = (S, d, root) => {
+  const w = h('div', 'l-donut'), left = h('div', 'dt'); head(S, d, left);
+  const items = d.items || [], n = items.length, sum = items.reduce((a, i) => a + i.value, 0), tot = d.suffix === '%' ? 100 : sum, r = 220, C = 2 * Math.PI * r;
+  const shade = i => `color-mix(in srgb, var(--accent) ${Math.round(100 - i * (68 / Math.max(1, n - 1)))}%, var(--bg))`;
+  const ring = h('div', 'ring blk', `<svg viewBox="0 0 560 560"><circle class="tr" cx="280" cy="280" r="${r}"/>${items.map((_, i) => `<circle class="sl" cx="280" cy="280" r="${r}" style="stroke:${shade(i)}"/>`).join('')}</svg>`);
+  if (d.center) ring.appendChild(h('div', 'mid', `<div class="mv t">${esc(d.center.value)}</div>${d.center.label ? `<div class="ml t">${esc(d.center.label)}</div>` : ''}`));
+  R(S, ring, 'pop', H(S, 0.35), 0.7);
+  const lg = h('div', 'lg'); let acc = 0; const dec = d.decimals || 0, gap = n > 1 ? 8 : 0;
+  items.forEach((it, i) => {
+    const at = A(it.at, 1), a = acc, len = it.value / tot * C; acc += len;
+    const e = h('div', 'lr blk', `<i style="background:${shade(i)}"></i><span class="ln_ t">${esc(it.label)}</span><b class="lb_ t">${esc((d.prefix || '') + fmtNum(it.value, dec) + (d.suffix || ''))}</b>`);
+    lg.appendChild(e); R(S, item(S, e, at), 'left', at, 0.55);
+    const c = ring.querySelectorAll('.sl')[i];
+    c.style.strokeDashoffset = (-a - gap / 2).toFixed(2);
+    tick(S, at, 0.9, p => { const v = Math.max(0, len * p - gap); c.style.strokeDasharray = `${v.toFixed(2)} ${C.toFixed(2)}`; c.style.opacity = v > 0 ? 1 : 0; });
+  });
+  left.appendChild(lg); w.append(left, ring); root.appendChild(w);
+};
+
+/* klip video user memenuhi layar; teks di atasnya selalu di kotak solid supaya terbaca di gambar apa pun */
+L.clip = (S, d, root) => {
+  const cv = clipView(S, d.clip); cv.classList.add('full'); root.appendChild(cv);
+  const w = h('div', 'l-clip' + (d.position === 'top' ? ' top' : ''));
+  if (d.items && d.items.length) { const c = h('div', 'chips'); d.items.forEach((it, i) => { const k = h('div', 'chip surface blk t', icon(it.icon || 'check') + `<span>${esc(it.text)}</span>`); c.appendChild(k); R(S, k, 'pop', A(it.at, 1 + i * 0.4), 0.5); }); w.appendChild(c); }
+  if (d.headline) {
+    const b = h('div', 'cbox blk'); b.appendChild(h('h1', 'hd t', rich(d.headline))); if (d.lede) b.appendChild(h('p', 'lede t', rich(d.lede)));
+    w.appendChild(b); R(S, b, 'rise', A(d.headlineAt, H(S, 0.4)), 0.6);
+  }
+  root.appendChild(w);
 };
 
 /* teks kinetik: satu kalimat pendek memenuhi layar, kata demi kata mengikuti ucapan, lalu diganti kalimat berikutnya */
@@ -432,7 +521,7 @@ function setupCaptions() {
 
 function buildScene(sc, index) {
   const tr = sc.transition || { type: 'none', dur: 0 }, live = M.motion !== 'calm';
-  const S = { d: sc, index, first: index === 0, start: sc.start, dur: sc.duration, anims: [], ticks: [], items: [], busy: [], lastEnd: 0, tr, pre: ['slide', 'zoom', 'fade', 'morph'].includes(tr.type) };
+  const S = { d: sc, index, first: index === 0, after: [], start: sc.start, dur: sc.duration, anims: [], ticks: [], items: [], busy: [], lastEnd: 0, tr, pre: ['slide', 'zoom', 'fade', 'morph'].includes(tr.type) };
   S.el = h('section', 'scene'); S.el.dataset.layout = sc.layout; S.el.dataset.id = sc.id;
   const fn = L[sc.layout]; if (!fn) throw new Error('layout tidak dikenal: ' + sc.layout);
   fn(S, sc, S.el); stage.appendChild(S.el);
@@ -467,7 +556,7 @@ function focus(S, local) {
   it.forEach((x, i) => {
     const off = i < last ? ramp(local, it[i + 1].at, 0.35) : release;
     const on = ramp(local, x.at + 0.1, 0.35) * (1 - off), dim = i < last ? off * (1 - release) : 0;
-    x.el.style.filter = dim > 0.004 ? `opacity(${(1 - 0.45 * dim).toFixed(3)})` : '';
+    for (const e of x.el.matches('.lr') ? x.el.querySelectorAll('.t') : [x.el]) e.style.filter = dim > 0.004 ? `opacity(${(1 - 0.45 * dim).toFixed(3)})` : '';   // donat: kotak warna tetap penuh supaya cocok dengan irisannya
     if (!x.el.matches('.surface') || x.el.matches('.col')) return;   // compare: warna sisi ✗/✓ punya arti sendiri, cukup diredupkan
     const q = (on * 100).toFixed(1) + '%', mix = (a, b) => (on > 0.004 ? `color-mix(in srgb, ${a} ${q}, ${b})` : '');
     x.el.style.borderColor = mix('var(--accent)', 'var(--line)');
@@ -506,7 +595,7 @@ function ghost(A_, B_, p) {
     Object.assign(g.children[i].style, { fontSize: f, color: c.color, opacity: o }));
 }
 
-const showsChrome = S => !['title', 'outro', 'section', 'kinetic'].includes(S.d.layout) && S.d.chrome !== false;
+const showsChrome = S => !['title', 'outro', 'section', 'kinetic', 'clip'].includes(S.d.layout) && S.d.chrome !== false;
 
 function seek(t) {
   let cur = null, tw = null;   // tw = transisi yang sedang berjalan
@@ -549,7 +638,7 @@ function seek(t) {
   // subtitle
   if (capEl) {
     const c = capChunks.find(x => t >= x.s - 0.05 && t < x.e);
-    capEl.style.opacity = c ? 1 : 0;
+    capEl.style.opacity = c ? 1 : 0; capEl.classList.toggle('solid', !!cur && cur.d.layout === 'clip');
     if (c && capEl._c !== c) { capEl._c = c; if (c.ws) capEl.innerHTML = c.ws.map(x => `<span>${esc(x.w)}</span>`).join(' '); else capEl.textContent = c.text; }
     if (c && c.ws) { let k = 0; c.ws.forEach((x, i) => { if (t >= x.s - 0.04) k = i; }); [...capEl.children].forEach((e, i) => e.classList.toggle('on', i === k)); }
   }
@@ -558,6 +647,63 @@ window.seek = seek;
 /* saat scene "lengkap" — dipakai lint, auto-fit, dan stills. Teks kinetik punya satu saat per kalimat. */
 const settles = S => S.settles || [clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45)];
 window.settleTimes = () => scenes.flatMap(S => settles(S).map((t, i, a) => ({ id: S.d.id + (a.length > 1 ? `-${i + 1}` : ''), t: S.start + t })));
+
+/* ---------- coretan pada kata (`marks`) ----------
+   Dipasang setelah ukuran huruf final, menempel pada elemen teksnya sehingga ikut bergerak bersamanya. */
+function findText(S, text) {
+  const want = text.trim().replace(/\s+/g, ' ').toLowerCase(), whole = new RegExp('(?<![\\p{L}\\p{N}_])' + want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_]|[.,]\\d)', 'u');
+  for (const el of [...S.el.querySelectorAll('.t')].filter(e => !e.querySelector('.t') && !e.matches('.val,.vl'))) {   // angka berjalan ditulis ulang tiap frame → tidak bisa dicoret
+    let s = ''; const map = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (tw.nextNode()) for (let i = 0; i < tw.currentNode.length; i++) { const ch = tw.currentNode.data[i]; if (/\s/.test(ch) && (!s || s.endsWith(' '))) continue; s += /\s/.test(ch) ? ' ' : ch.toLowerCase(); map.push([tw.currentNode, i]); }
+    const k = s.search(whole); if (k >= 0 && s.length === map.length) return { el, hit: [map[k], map[k + want.length - 1]] };
+  }
+  return null;
+}
+/* lingkaran butuh ruang di kiri-kanan katanya; diberikan SEBELUM ukuran huruf dihitung */
+function roomForCircles(S) {
+  for (const m of S.d.marks || []) {
+    const f = m.type === 'circle' && findText(S, m.text); if (!f) continue;
+    const [[a, i], [b, j]] = f.hit;
+    if (a === b && !a.parentElement.closest('.w')) { const rg = document.createRange(), sp = h('span', 'mkw'); rg.setStart(a, i); rg.setEnd(b, j + 1); rg.surroundContents(sp); }
+    else { const w = n => n.parentElement.closest('.w') || n.parentElement; w(a).style.marginLeft = '.16em'; w(b).style.marginRight = '.16em'; }
+  }
+}
+function placeMarks(S) {
+  const NS = 'http://www.w3.org/2000/svg', st = settles(S); S.marks = [];
+  for (const m of S.d.marks || []) {
+    const f = findText(S, m.text), hit = f && f.hit, el = f && f.el;
+    if (!hit) { S.marks.push({ m, err: `teks "${m.text}" tidak ditemukan di layar` }); continue; }
+    const beat = el.closest('.beat'), bi = beat ? [...S.el.querySelectorAll('.beat')].indexOf(beat) : st.length - 1; seek(S.start + st[bi]);
+    const rg = document.createRange(); rg.setStart(...hit[0]); rg.setEnd(hit[1][0], hit[1][1] + 1);
+    const o = el.getBoundingClientRect(), z = o.width / el.offsetWidth || 1, rows = [], fs = parseFloat(getComputedStyle(el).fontSize);
+    for (const r of rg.getClientRects()) {
+      if (r.width < 1) continue; const c = (r.top + r.bottom) / 2, q = rows.find(x => Math.abs(x.c - c) < r.height / 2);
+      if (q) { q.l = Math.min(q.l, r.left); q.r = Math.max(q.r, r.right); } else rows.push({ c, l: r.left, r: r.right });
+    }
+    let seen = 0; for (let x = el; x && x !== S.el; x = x.parentElement) if (x._at > seen) seen = x._at;
+    for (const wi of el.querySelectorAll('.wi')) if (rg.intersectsNode(wi) && wi._at > seen) seen = wi._at;
+    const at = Math.max(A(m.at, seen + 0.6), seen + 0.3), dur = m.type === 'circle' ? 0.6 : 0.4;
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.style.isolation = 'isolate';
+    const sv = document.createElementNS(NS, 'svg'); sv.setAttribute('class', 'mk ' + m.type); el.appendChild(sv);
+    const N = v => v.toFixed(1), total = rows.reduce((a, q) => a + q.r - q.l, 0); let done = 0;
+    for (const q of rows) {
+      const x = (q.l - o.left) / z - el.clientLeft, y = (q.c - o.top) / z - el.clientTop, w = (q.r - q.l) / z, p = document.createElementNS(NS, 'path');
+      const px = fs * 0.27, ry = fs * 0.66, cx = x + w / 2, rx = w / 2 + px;
+      p.setAttribute('d', {
+        circle: `M${N(cx + rx * 0.62)} ${N(y - ry * 0.86)}C${N(cx - rx * 0.1)} ${N(y - ry * 1.22)} ${N(cx - rx)} ${N(y - ry * 0.95)} ${N(cx - rx)} ${N(y + ry * 0.04)}C${N(cx - rx)} ${N(y + ry * 1.1)} ${N(cx - rx * 0.3)} ${N(y + ry * 1.08)} ${N(cx + rx * 0.1)} ${N(y + ry * 1.05)}C${N(cx + rx * 0.72)} ${N(y + ry)} ${N(cx + rx)} ${N(y + ry * 0.7)} ${N(cx + rx)} ${N(y)}C${N(cx + rx)} ${N(y - ry * 0.75)} ${N(cx + rx * 0.45)} ${N(y - ry * 1.02)} ${N(cx - rx * 0.05)} ${N(y - ry * 1.02)}`,
+        underline: `M${N(x)} ${N(y + fs * 0.5)}Q${N(cx)} ${N(y + fs * 0.42)} ${N(x + w)} ${N(y + fs * 0.49)}`,
+        highlight: `M${N(x - fs * 0.08)} ${N(y + fs * 0.05)}H${N(x + w + fs * 0.08)}`,
+        strike: `M${N(x - fs * 0.08)} ${N(y + fs * 0.12)}L${N(x + w + fs * 0.08)} ${N(y - fs * 0.04)}`,
+      }[m.type]);
+      p.setAttribute('pathLength', '1'); p.style.strokeWidth = m.type === 'highlight' ? fs * 1.02 : Math.max(6, fs * 0.075); p.style.strokeDasharray = '1 2'; sv.appendChild(p);
+      const t0 = at + dur * done / total, dd = dur * (q.r - q.l) / total; done += q.r - q.l;
+      S.ticks.push(local => { const k = easeIO(clamp((local - t0) / dd)); p.style.strokeDashoffset = 1 - k; p.style.opacity = k > 0 ? 1 : 0; });
+    }
+    busy(S, at, dur); S.lastEnd = Math.max(S.lastEnd, at + dur);
+    if (S.settles) S.settles[bi] = clamp(Math.max(S.settles[bi], at + dur + 0.05), 0, Math.min(beat ? beat._end - 0.2 : Infinity, S.dur - 0.45));
+    S.marks.push({ m, el, sv, rows: rows.length, late: at + dur > (beat ? Math.min(beat._end, S.dur) : S.dur) - 0.4 });
+  }
+}
 
 /* ---------- lint layout (dipanggil render.mjs lint) ---------- */
 /* ---------- auto-fit: jika isi scene melewati zona aman, rapatkan bertahap ----------
@@ -611,6 +757,8 @@ function overflowsAt(S, at) {
   return false;
 }
 function fitScenes() {
+  for (const S of scenes) S.after.forEach(f => { S.el.style.display = 'block'; f(); });
+  scenes.forEach(roomForCircles);
   for (const S of scenes) {
     if (S.d.layout === 'kinetic') { fitKinetic(S); continue; }
     if (!sceneOverflows(S)) continue;
@@ -618,10 +766,12 @@ function fitScenes() {
     if (!sceneOverflows(S)) continue;
     S.el.classList.add('fit2'); S.fit = 2;
   }
+  for (const S of scenes) if (S.d.marks) placeMarks(S);
   window.fitReport = scenes.filter(S => S.fit).map(S => ({ scene: S.d.id, fit: S.fit }));
 }
 
 window.lint = () => {
+  NOCLIP = true;   // tata letak tidak bergantung isi gambar klip
   /* Lint tata letak. level 'error' = gagal; 'warn' = perlu dilihat.
      Diperiksa pada saat semua elemen sudah tampil (settle) DAN disampel tiap 0,25 dtk sepanjang animasi. */
   const out = [], seen = new Set();
@@ -652,13 +802,13 @@ window.lint = () => {
     }
     return items;
   }
-  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img:not(.shot), .panel, .dv, .badge, .art, .core, .sat, .pill')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
+  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img:not(.shot), .panel, .dv, .badge, .art, .core, .sat, .pill, .ring')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
   const blocks = root => [...root.querySelectorAll('.blk')].filter(visible);
   const chromeEls_ = () => visible(chromeEls.wrap) ? [chromeEls.chap, chromeEls.wrap.querySelector('.brand')].filter(Boolean) : [];
 
   for (const S of scenes) {
     const id = S.d.id;
-    const add = (level, kind, msg) => { const k = id + kind + msg; if (!seen.has(k)) { seen.add(k); out.push({ scene: id, level, kind, msg }); } };
+    const add = (level, kind, msg) => { const k = id + kind + msg.replace(/ \([\d.]+s\)$/, ''); if (!seen.has(k)) { seen.add(k); out.push({ scene: id, level, kind, msg }); } };
 
     /* ---------- 1. pemeriksaan pada saat settle ---------- */
     for (const st of settles(S)) {
@@ -746,6 +896,17 @@ window.lint = () => {
     }
     for (const { o, word } of brokenWords(S.el)) add('error', 'word-break', `kata "${word}" terbelah dua baris di ${lb(o)} — kolom terlalu sempit: pakai kata lebih pendek atau kurangi jumlah item`);
     if (S.fit === 2) add('warn', 'dense', `isi padat — huruf diturunkan satu tingkat agar muat. Lebih rapi bila teks dipersingkat`);
+    for (const k of S.marks || []) {
+      if (k.err) { add('error', 'mark', k.err); continue; }
+      if (k.m.type === 'circle' && k.rows > 1) add('error', 'mark', `"${k.m.text}" terbelah ${k.rows} baris, lingkaran jadi rusak — lingkari kata yang lebih pendek`);
+      if (k.late) add('warn', 'mark', `coretan "${k.m.text}" baru selesai di ujung scene — majukan cue-nya`);
+      if (!visible(k.el)) continue;
+      for (const p of k.sv.children) {
+        const r = p.getBoundingClientRect(), q = k.m.type === 'highlight' ? 0 : 4;
+        if (r.left - q < SAFE.l - 44 || r.right + q > SAFE.r + 44) add('error', 'mark', `coretan "${k.m.text}" keluar zona aman`);
+        for (const t of T) if (t.o !== k.el && ov(r, t.r, 4)) add('error', 'mark', `coretan "${k.m.text}" menyentuh teks ${lb(t.o)}`);
+      }
+    }
     if (window.__FONT_LOCAL__ && S === scenes[0]) add('warn', 'font-local', `font "${window.__FONT_LOCAL__}" tidak dibundel — tampilan bisa beda di komputer lain`);
 
     // ikon harus tepat di tengah kotaknya, inti ilustrasi di tengah lingkarannya
@@ -792,7 +953,7 @@ window.lint = () => {
     if (S.first) {
       seek(0);
       const big = texts([S.el]).filter(x => parseFloat(getComputedStyle(x.o).fontSize) >= 48 && x.r.width > 20);
-      if (!big.length) add('error', 'first-frame', 'frame pertama kosong (jadi thumbnail!) — scene pertama harus langsung menampilkan judul: hapus headlineCue/titleCue');
+      if (!big.length && S.d.layout !== 'clip') add('error', 'first-frame', 'frame pertama kosong (jadi thumbnail!) — scene pertama harus langsung menampilkan judul: hapus headlineCue/titleCue');
     }
 
     /* ---------- 4. subtitle ---------- */

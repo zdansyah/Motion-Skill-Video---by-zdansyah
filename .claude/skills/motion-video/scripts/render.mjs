@@ -53,6 +53,7 @@ async function openPage(browser, port, scale = 1) {
   return page;
 }
 
+const SHOW = async t => { window.seek(t); await window.framesReady(); };   // tunggu gambar klip video selesai didekode sebelum difoto
 const launch = () => chromium.launch({ args: ['--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--hide-scrollbars'] });
 
 if (mode === 'serve') {
@@ -78,7 +79,7 @@ try {
     const page = await openPage(browser, port, 0.5);
     const times = await page.evaluate('window.settleTimes()');
     for (const [i, s] of times.entries()) {
-      await page.evaluate(t => window.seek(t), s.t);
+      await page.evaluate(SHOW, s.t);
       await page.screenshot({ path: path.join(dir, `${String(i).padStart(3, '0')}_${s.id}.png`), animations: 'allow' });
     }
     console.log(`${times.length} still → ${dir}`);
@@ -99,7 +100,7 @@ try {
         '-r', String(fps), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', seg], { stdio: ['pipe', 'inherit', 'inherit'] });
       const closed = new Promise(r => ff.on('close', r));
       for (let f = a; f < b; f++) {
-        await page.evaluate(t => window.seek(t), f / fps);
+        await page.evaluate(SHOW, f / fps);
         const buf = await page.screenshot(png ? { type: 'png', animations: 'allow' } : { type: 'jpeg', quality: 95, animations: 'allow' });
         if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
         done++; const pct = Math.floor(done / N * 10) * 10;

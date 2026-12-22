@@ -56,6 +56,7 @@
 | `camera` | `true` menyalakan zoom pelan di scene ini (bawaan mati) |
 | `chrome` | `false` untuk menyembunyikan label & logo scene itu |
 | `pacing` | override `lead/tail/cueLead` untuk scene ini |
+| `marks` | 1–3 coretan pada kata: `[{"type":"circle\|underline\|highlight\|strike","text":"…","cue":"x"}]`. `text` ≤ 28 kar., **persis** seperti di layar (tanpa `*`). Tanpa `cue` = segera setelah teksnya tampil. Tidak bisa pada angka berjalan `stats`/`bars` |
 | `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |
 
 Kunci berakhiran `Cue` (mis. `subtitleCue`) atau objek berisi `"cue":"x"` mengikat elemen ke penanda `[[x]]`.
@@ -91,6 +92,25 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 ### `bars` — 2–6 batang horizontal
 `headline`, `suffix`/`prefix`, `max`, `items:[{label(≤20), value, cue}]`.
 
+### `line` — perubahan dari waktu ke waktu (satu garis)
+`headline` (≤ 64), `prefix`/`suffix`/`decimals`, `min` (dasar sumbu, bawaan 0), `items` = 3–8 titik (portrait ≤ 6) `{label, value, cue?}`. Garis tergambar sampai titik yang sedang diucapkan; titik **tanpa** cue dibagi rata di antara titik yang ber-cue, jadi cukup beri cue pada titik yang disebut. Label nilai hanya tampil di titik penting (awal, akhir, ber-cue).
+Label ≤ 14 (7–8 titik: 10; portrait 9 / 5 titik: 7 / 6 titik: 6). `min` selain 0 membesar-besarkan perubahan: sebutkan di layar bila dipakai.
+
+### `donut` — bagian dari keseluruhan
+`headline` (≤ 44), `suffix`/`prefix`, `items` = 2–5 `{label(≤20), value(>0), cue}` dari terbesar ke terkecil, `center:{value(≤7), label(≤14)}` opsional. Dengan `suffix:"%"` jumlahnya harus ≤ 100.
+
+### `clip` — video asli user, penuh layar
+```json
+{"id":"toko","layout":"clip","headline":"Warung ramai, *untung* tipis?","position":"top",
+ "clip":{"src":"assets/toko.mp4","from":3.5,"to":9,"volume":0.3},
+ "narration":"Warung ramai terus, tapi untungnya tipis?"}
+```
+`clip`: `src`, `from`/`to` (detik, bawaan seluruh video), `volume` 0–1 (bawaan 0), `loop`, `fit` `cover`|`contain`, `align` `center|top|bottom|left|right` (bagian yang dipertahankan saat terpotong), `speech`.
+Opsional: `headline` (≤ 44), `lede` (≤ 60, mis. jabatan), `items` ≤ 3 chip `{icon, text(≤28), cue}`, `position:"top"`. Semua teks berada di atas kotak solid agar terbaca di gambar apa pun.
+- `speech:true` = suara scene diambil dari video; `narration` wajib berisi transkripnya. Tidak bisa bersama `targetDuration`/`loop`/`cue`.
+- Tanpa `narration` dan `hold`: durasi scene = panjang potongan.
+- Klip lebih pendek dari scene → gambar terakhir diam (`audio` memperingatkan) kecuali `loop:true`.
+
 ### `compare` — dua kolom
 `headline`, `left:{title(≤28), points[2–4 ≤60; portrait+subtitle ≤36], cue}`, `right:{…}`. Tiap poin boleh teks biasa atau `{"text":"…","cue":"x"}` agar muncul satu per satu. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
 
@@ -100,6 +120,8 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 - `{"type":"image","src":"assets/foto.jpg","cue":"v"}`
 - `{"type":"code","lines":["…"],"cue":"v"}` (1–9 baris, ≤ 34 kar., tampil per baris)
 - `{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — screenshot aplikasi dalam bingkai HP (screenshot tegak, ±9:19). `badge` ≤ 22 kar., muncul di dalam panel.
+
+- `{"type":"clip","src":"assets/produk.mp4","from":0,"to":6,"loop":true,"cue":"v"}` — klip di dalam panel; pilihan sama dengan layout `clip`.
 
 ### `quote`
 `text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`). Bila kutipan itu juga diucapkan, tiap kata muncul saat diucapkan.
@@ -133,7 +155,7 @@ Semua koordinat = **piksel screenshot yang sedang tampil**. Tiap aksi: `cue` + `
 ```
 
 ## Contoh lengkap
-`examples/demo/storyboard.json` (14 scene, semua layout, morph) · `examples/demo-portrait/storyboard.json` (hook kinetik, subtitle per kata) · `examples/demo-app/storyboard.json` (demo aplikasi HP & browser; aplikasinya fiktif).
+`examples/demo/storyboard.json` (14 scene, semua layout, morph) · `examples/demo-portrait/storyboard.json` (hook kinetik, subtitle per kata) · `examples/demo-app/storyboard.json` (demo aplikasi HP & browser; aplikasinya fiktif) · `examples/promo-warung/storyboard.json` (klip, donat, garis, coretan; klip ilustrasi, angka fiktif).
 
 ## Batas tambahan agar teks tidak terbelah / bertumpuk
 - Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").

@@ -8,6 +8,7 @@
 - [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
 
 ## A0. Gerbang keputusan
+- [ ] Topik tanpa naskah: **3 konsep sudah ditawarkan** dan user memilih.
 - [ ] **Format (portrait/landscape) sudah ditanyakan** dan `meta.format` sesuai jawaban; ritme & panjang teks sesuai format (portrait: scene pendek, hook 1–3 dtk).
 - [ ] Identitas **dibaca dari proyek user** (`brand --from`) atau dari bahan user; ringkasan warna/font/logo sudah ditunjukkan ke user. Tidak ada warna karangan.
 - [ ] Bila proyek punya dua tema: **dark/light sudah ditanyakan**; `meta.theme` sesuai jawaban.
@@ -35,6 +36,9 @@
 
 - [ ] Frame pertama layak jadi thumbnail: hook/judul terbaca, bukan layar kosong.
 - [ ] `demo`: screenshot asli milik user; di tiap still titik ketuk berada di tombol yang benar; tidak ada data pribadi (nama, nomor, saldo asli) yang ikut terlihat.
+- [ ] `clip`: isi potongan sudah **dilihat**; wajah/produk tidak terpotong dan tidak tertutup kotak teks; user berhak memakai rekamannya; transkrip `speech` berasal dari user, bukan karangan.
+- [ ] `line`/`donut`: angka = data user; jumlah persen benar; `min` ≠ 0 disebutkan di layar.
+- [ ] `marks`: mengenai kata yang tepat, ≤ 1 per scene (pasangan harga: 2), tidak di tiap scene.
 - [ ] Gerak: transisi `auto` dipakai kecuali ada alasan; morph ≤ 2; `kinetic` tidak dipakai untuk penjelasan. (Di stills, item yang redup itu wajar: yang menyala = sedang dibahas.)
 
 ## C. Setelah `render` (laporan `VERIFIKASI`)
@@ -46,4 +50,4 @@
 - [ ] Buka `out/preview.mp4` atau `serve` dan tonton ≥ 3 titik (awal, tengah, akhir) bila memungkinkan; pastikan kata yang diucapkan = elemen yang muncul.
 
 ## D. Laporan ke user
-Path file · durasi · jumlah scene · provider+suara · hasil VERIFIKASI (angka) · kompromi/peringatan · cara revisi (ubah narasi/teks di `storyboard.json`, jalankan `render` lagi; TTS yang tidak berubah di-cache).
+Path file (`.mp4` + `.srt`) · durasi · jumlah scene · provider+suara · hasil VERIFIKASI (angka) · kompromi/peringatan · cara revisi (ubah narasi/teks di `storyboard.json`, jalankan `render` lagi; TTS yang tidak berubah di-cache).

@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "title": "Promo warung dari klip sampai grafik",
+    "format": "portrait",
+    "captions": true,
+    "captionStyle": "word",
+    "theme": "light",
+    "accent": "#0E7C4A",
+    "brand": "Kas Warung",
+    "sfx": true,
+    "tts": { "provider": "edge", "voice": "id-ID-GadisNeural", "rate": "+4%" }
+  },
+  "scenes": [
+    {
+      "id": "p00-hook", "layout": "clip", "position": "top",
+      "clip": { "src": "assets/warung.mp4", "volume": 0.5 },
+      "headline": "Warung ramai, *untung* tipis?",
+      "marks": [{ "type": "circle", "text": "tipis?", "cue": "t" }],
+      "narration": "Warung ramai terus, tapi untungnya [[t]] tipis? Mungkin bocornya di sini."
+    },
+    {
+      "id": "p01-bocor", "layout": "donut", "chapter": "Masalah",
+      "headline": "Ke mana uangnya *pergi*",
+      "suffix": "%", "center": { "value": "100%", "label": "pemasukan" },
+      "narration": "[[a]] Paling besar untuk belanja barang. [[b]] Lalu biaya harian. [[c]] Utang yang lupa ditagih, [[d]] dan sisanya baru untung.",
+      "items": [
+        { "label": "Belanja barang", "value": 62, "cue": "a" },
+        { "label": "Biaya harian", "value": 18, "cue": "b" },
+        { "label": "Utang tak tertagih", "value": 12, "cue": "c" },
+        { "label": "Untung", "value": 8, "cue": "d" }
+      ]
+    },
+    {
+      "id": "p02-naik", "layout": "line", "chapter": "Hasil",
+      "headline": "Setelah utang *dicatat*",
+      "suffix": " jt", "decimals": 1,
+      "marks": [{ "type": "underline", "text": "dicatat" }],
+      "narration": "Mulai dicatat, untungnya [[a]] satu koma dua juta. [[b]] Bulan ketiga sempat turun, [[c]] lalu naik sampai tiga koma enam juta.",
+      "items": [
+        { "label": "Jan", "value": 1.2, "cue": "a" },
+        { "label": "Feb", "value": 1.8 },
+        { "label": "Mar", "value": 1.6, "cue": "b" },
+        { "label": "Apr", "value": 2.4 },
+        { "label": "Mei", "value": 3.6, "cue": "c" }
+      ]
+    },
+    {
+      "id": "p03-harga", "layout": "outro", "icon": "wallet",
+      "title": "Catat kas, *gratis*",
+      "subtitle": "Dulu Rp49.000, sekarang Rp0 sebulan", "subtitleCue": "h",
+      "marks": [
+        { "type": "strike", "text": "Rp49.000", "cue": "h2" },
+        { "type": "circle", "text": "Rp0", "cue": "n" }
+      ],
+      "narration": "Mulai catat kas hari ini. [[h]] Dulu bayar [[h2]] empat puluh sembilan ribu, sekarang [[n]] nol rupiah untuk bulan pertama. [[c]] Coba sekarang.",
+      "items": [{ "icon": "download", "text": "Coba gratis", "cue": "c" }]
+    }
+  ]
+}

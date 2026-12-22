@@ -86,6 +86,8 @@ for sc in tl["scenes"]:
         continue
     on, off = idx[0] * dt, (idx[-1] + 1) * dt
     exp_on, exp_off = sc["words"][0]["s"], sc["words"][-1]["e"]
+    if sc.get("timing", "").startswith("klip"):
+        continue  # suara asli video: ada suara latar, dan gambar+suara diambil dari potongan yang sama
     # suara nyata boleh mulai sedikit lebih awal/lambat dari estimasi kata pertama (napas/attack), toleransi 0.30 s
     d_on, d_off = on - exp_on, off - exp_off
     worst_on, worst_off = max(worst_on, abs(d_on)), max(worst_off, abs(d_off))

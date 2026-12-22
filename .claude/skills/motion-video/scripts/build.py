@@ -5,6 +5,7 @@
   build.py brand    <project> --from <kode-proyek-user>   baca warna/tema/font/logo dari proyek user → storyboard
   build.py init     <project>         scaffold proyek baru (--from <kode-proyek-user> sekaligus membaca brand)
   build.py validate <project>         cek storyboard (cepat, tanpa render)
+  build.py srt      <project>         ekspor subtitle → out/<judul>.srt (juga otomatis saat render)
   build.py script   <project>         ekspor naskah bersih → out/naskah.txt (--elevenlabs: + tag <break>)
   build.py plan     <project>         anggaran waktu: perkiraan durasi & jumlah kata vs targetDuration (sebelum TTS)
   build.py audio    <project>         TTS + timeline.json + master audio
@@ -16,14 +17,18 @@
   build.py serve    <project>         buka preview interaktif (audio + scrubber) di http://localhost:8765
 """
 import argparse
+import array
 import copy
+import glob
 import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -34,7 +39,9 @@ import brand as BR  # noqa: E402
 
 SKILL = os.path.dirname(HERE)
 SR = 48000
-TL_VERSION = 3  # naikkan bila isi timeline.json berubah → proyek lama otomatis dibangun ulang
+SYNCED = "aresample=async=1:first_pts=0"  # jalur suara yang mulai lebih lambat dari gambarnya diisi hening, bukan digeser
+SPEECH_LUFS = -17.0  # suara orang di klip disamakan dengan keras rata-rata suara TTS
+TL_VERSION = 5  # naikkan bila isi timeline.json berubah → proyek lama otomatis dibangun ulang
 
 
 def pacing(meta):
@@ -48,6 +55,7 @@ def source_hash(project, sb, provider):
     """Sidik jari semua masukan timeline: storyboard + provider + file audio/musik. Berubah sedikit pun → bangun ulang."""
     sig = [TL_VERSION, provider, sb]
     files = [sb["meta"]["music"]] if sb["meta"].get("music") else []
+    files += sorted({c["src"] for c in map(SB.clip_of, sb.get("scenes", [])) if c and c.get("src")})
     d = os.path.join(project, "audio")
     if provider == "files" and os.path.isdir(d):
         files += [os.path.join("audio", f) for f in sorted(os.listdir(d))]
@@ -379,6 +387,166 @@ def kinetic_times(S, sc, tokens, cues, words, sp):
             say(f"  ⚠ [{S['id']}] teks kinetik {j + 1} hanya terbaca {nxt - at[-1]:.1f}s setelah lengkap — persingkat teksnya atau beri jarak cue")
 
 
+# ----------------------------------------------------------------- klip video user
+def clip_speech(project, sc, tokens, b):
+    """Suara scene = suara orang di video. Diambil apa adanya (tanpa potong hening) supaya gerak bibir tetap pas. -> seperti TTS.synthesize"""
+    c = SB.clip_of(sc)
+    f = os.path.join(project, c["src"])
+    a, z = c.get("from", 0), c.get("to") or SB.video_info(f)["dur"]
+    raw, wav = os.path.join(b, f"speech_{sc['id']}.raw.wav"), os.path.join(b, f"speech_{sc['id']}.wav")
+    sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{z - a:.3f}", "-i", f, "-vn", "-af", SYNCED, "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", raw])
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", raw, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    lv = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
+    gain = max(-12.0, min(24.0, SPEECH_LUFS - float(lv[-1]))) if lv and float(lv[-1]) > -60 else 0  # samakan kerasnya dengan suara narator
+    sh(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.89:level=0", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", wav])
+    os.remove(raw)
+    sp, mode = TTS.estimate(tokens, wav)
+    return {"audio": wav, "duration": TTS.duration(wav), "timing": "klip-" + mode, "cached": False,
+            "words": [{"w": w, "s": round(s, 4), "e": round(e, 4)} for w, (s, e) in zip(tokens, sp)]}
+
+
+HDR = "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0:peak=5,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+
+
+def clip_frames(project, S, nx, fps, stage_wh, b):
+    """Pecah klip jadi gambar per frame (frame ke-N selalu sama; <video> di browser tidak menjamin itu).
+    Isi clip: dir, n, off (detik lokal frame pertama), w, h. -> (nama folder, trek suara | None)"""
+    c = SB.clip_of(S)
+    f = os.path.join(project, c["src"])
+    vi, end = SB.video_info(f), S["duration"] + (nx["transition"]["dur"] / 2 if nx else 0)
+    a, z, head = c.get("from", 0), min(c.get("to") or vi["dur"], vi["dur"]), S["transition"]["dur"] / 2
+    if c.get("speech"):  # gambar mulai lebih awal & selesai lebih lambat dari suaranya: tidak ada bibir membeku saat transisi
+        t0, first, stop = S["lead"], max(0.0, a - S["lead"] - head), vi["dur"]
+    else:
+        t0, first, stop = c.get("at", -head), a, z
+    off = t0 - (a - first)
+    n = max(1, min(math.ceil((end - off) * fps) + 1, int((stop - first) * fps + 1e-6)))
+    if off + n / fps < end - 0.5 and not c.get("loop"):
+        say(f"  ⚠ [{S['id']}] klip habis di {off + n / fps:.1f}s, scene sampai {end:.1f}s → gambar terakhir diam {end - off - n / fps:.1f}s (perpanjang `to`, pakai \"loop\": true, atau ringkas narasi)")
+    bw, bh = stage_wh if S["layout"] == "clip" else (856, 520) if stage_wh[0] < stage_wh[1] else (760, 640)
+    k = (min if c.get("fit") == "contain" else max)(bw / vi["w"], bh / vi["h"])
+    if k > 1.6:
+        say(f"  ⚠ [{S['id']}] klip {vi['w']}×{vi['h']} terlalu kecil untuk bidang {bw}×{bh} — akan tampak buram")
+    k = min(1, k)
+    w, h = max(2, round(vi["w"] * k / 2) * 2), max(2, round(vi["h"] * k / 2) * 2)
+    key = hashlib.sha1(json.dumps([c["src"], os.path.getsize(f), os.stat(f).st_mtime_ns, round(first, 4), n, w, h, fps, 3]).encode()).hexdigest()[:12]
+    d = os.path.join(b, "clips", key)
+    if len(glob.glob(os.path.join(d, "*.jpg"))) != n:
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        src_m = "in_color_matrix=bt709:" if vi["cs"] == "unknown" and min(vi["w"], vi["h"]) >= 720 and not vi["hdr"] else ""  # HD tanpa tag warna = bt709, seperti semua pemutar
+        sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{first:.4f}", "-i", f, "-an", "-vf",
+            f"{HDR if vi['hdr'] else ''}fps={fps},scale={w}:{h}:{src_m}out_color_matrix=bt601:out_range=pc,setsar=1,format=yuvj420p", "-frames:v", str(n), "-q:v", "3", os.path.join(d, "%05d.jpg")])
+        got = len(glob.glob(os.path.join(d, "*.jpg")))
+        if not got or got < n - 3:
+            sys.exit(f"[{S['id']}] klip {c['src']} hanya terbaca {got} dari {n} frame — file rusak?")
+        for i in range(got, n):  # pembulatan akhir file: ulangi frame terakhir
+            shutil.copy(os.path.join(d, f"{got:05d}.jpg"), os.path.join(d, f"{i + 1:05d}.jpg"))
+    c.update(dir=f"build/clips/{key}", n=n, off=round(off, 4), w=w, h=h)
+    vol = float(c.get("volume", 0))
+    if c.get("speech") or not vol:
+        return key, None
+    s0 = max(0.0, S["start"] + t0)
+    return key, {"src": f, "from": a, "len": z - a, "at": s0, "play": S["start"] + end - s0 if c.get("loop") else min(z - a, S["start"] + end - s0), "loop": bool(c.get("loop")), "vol": vol}
+
+
+def clip_track(path, total, tracks, b):
+    """Satu WAV berisi suara asli semua klip pada tempatnya."""
+    buf = array.array("h", [0] * round(total * SR))
+    for i, x in enumerate(tracks):
+        seg, cut = os.path.join(b, f"clipa_{i}.wav"), os.path.join(b, f"clipb_{i}.wav")
+        sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{x['from']:.3f}", "-t", f"{x['len']:.3f}", "-i", x["src"], "-vn", "-af", SYNCED, "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", seg])
+        sh(["ffmpeg", "-y", "-v", "error", *(["-stream_loop", "-1"] if x["loop"] else []), "-i", seg, "-t", f"{x['play']:.3f}", "-af",
+            f"volume={x['vol']},afade=t=in:d=0.15,afade=t=out:st={max(0, x['play'] - 0.3):.3f}:d=0.3", "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le", cut])
+        with wave.open(cut) as w:
+            s = array.array("h", w.readframes(w.getnframes()))
+        p = round(x["at"] * SR)
+        for j in range(min(len(s), len(buf) - p)):
+            buf[p + j] = max(-32768, min(32767, buf[p + j] + s[j]))
+        os.remove(seg)
+        os.remove(cut)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(buf.tobytes())
+
+
+def line_times(S, items):
+    """Titik tanpa cue mengisi sendiri di antara titik ber-cue, jadi garis terus berjalan selama narasi."""
+    know = [i for i, it in enumerate(items) if "at" in it]
+    if not know:  # tak ada titik yang disebut narasi: dibagi rata oleh pemanggil
+        for it in items:
+            it["auto"] = True
+        return
+    for i, it in enumerate(items):
+        if "at" in it:
+            continue
+        lo, hi = max((k for k in know if k < i), default=None), min((k for k in know if k > i), default=None)
+        if lo is None:
+            t = max(0.3, items[hi]["at"] - 0.3 * (hi - i))
+        elif hi is None:
+            t = min(items[lo]["at"] + 0.4 * (i - lo), max(items[lo]["at"], S["duration"] - 1.2))
+        else:
+            t = items[lo]["at"] + (items[hi]["at"] - items[lo]["at"]) * (i - lo) / (hi - lo)
+        it["_t"] = round(t, 3)
+    for it in items:
+        if "_t" in it:
+            it["at"], it["auto"] = it.pop("_t"), True
+
+
+# ----------------------------------------------------------------- subtitle .srt
+def slug_of(tl):
+    return "".join(c if c.isalnum() else "-" for c in (tl["meta"].get("title") or "video").lower()).strip("-")[:48] or "video"
+
+
+def write_srt(project, tl):
+    """Subtitle standar (maks 2 baris × 42 huruf) dari waktu kata yang sama dengan animasi. -> path | None bila tak ada ucapan"""
+    cues = []
+
+    def lines(ws):
+        t = " ".join(w["w"] for w in ws)
+        if len(t) <= 42:
+            return [t]
+        cut = min((i for i, ch in enumerate(t) if ch == " "), key=lambda i: abs(i - len(t) / 2))
+        return [t[:cut], t[cut + 1:]]
+
+    def emit(ws):  # terlalu panjang → belah dua di dekat tengah (utamakan setelah koma), supaya tidak ada sisa satu kata
+        if len(ws) < 2 or (max(map(len, lines(ws))) <= 42 and ws[-1]["e"] - ws[0]["s"] <= 6):
+            cues.append([ws[0]["s"], ws[-1]["e"], "\n".join(lines(ws))])
+            return
+        n = len(ws)
+        k = min(range(1, n), key=lambda i: abs(i - n / 2) / n - (0.2 if ws[i - 1]["w"][-1:] in ",;:" else 0))
+        emit(ws[:k])
+        emit(ws[k:])
+    for sc in tl["scenes"]:
+        cur = []
+        for w in sc.get("words") or []:
+            cur.append({"w": w["w"], "s": sc["start"] + w["s"], "e": sc["start"] + w["e"]})
+            if re.search(r"[.!?…]$", w["w"]):
+                emit(cur)
+                cur = []
+        if cur:
+            emit(cur)
+    if not cues:
+        return None
+    ts = lambda t: "{:02d}:{:02d}:{:02d},{:03d}".format(*(lambda ms: (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000))(round(t * 1000)))
+    out = []
+    for i, (s, e, t) in enumerate(cues):
+        e = min(max(e + 0.25, s + 1.0), cues[i + 1][0] if i + 1 < len(cues) else tl["total"])  # cukup lama dibaca, tak pernah bertumpuk
+        out.append(f"{i + 1}\n{ts(s)} --> {ts(e)}\n{t}\n")
+    p = os.path.join(project, "out", slug_of(tl) + ".srt")
+    open(p, "w", encoding="utf-8").write("\n".join(out))
+    return p
+
+
+def cmd_srt(a):
+    need_timeline(a)
+    b = paths(a.project)
+    p = write_srt(a.project, json.load(open(os.path.join(b, "timeline.json"), encoding="utf-8")))
+    say(f"subtitle → {p}" if p else "tidak ada ucapan → tidak ada subtitle")
+
+
 # ----------------------------------------------------------------- audio + timeline
 def cmd_audio(a):
     sb = cmd_validate(a, quiet=True)
@@ -402,7 +570,7 @@ def cmd_audio(a):
         words, adur, timing = [], 0.0, "-"
         if tokens:
             text, starts = SB.spoken_tokens(tokens, meta.get("pronounce"))
-            r = TTS.synthesize(a.project, sc["id"], tokens, text, starts, cfg)
+            r = clip_speech(a.project, sc, tokens, b) if (SB.clip_of(sc) or {}).get("speech") else TTS.synthesize(a.project, sc["id"], tokens, text, starts, cfg)
             adur, words, timing = r["duration"], r["words"], r["timing"] + (" (cache)" if r["cached"] else "")
             audio = r["audio"]
         else:
@@ -411,6 +579,8 @@ def cmd_audio(a):
         raw = sp["lead"] + adur + sp["tail"]
         if sc.get("hold"):
             raw = max(raw, sc["hold"])
+        elif not tokens and sc["layout"] == "clip":  # klip tanpa narasi: sepanjang potongannya
+            raw = (sc["clip"].get("to") or SB.video_info(os.path.join(a.project, sc["clip"]["src"]))["dur"]) - sc["clip"].get("from", 0)
         frames = fit_frames if fit_frames else math.ceil(raw * fps - 1e-9)
         dur = frames / fps
         S = copy.deepcopy(sc)
@@ -424,6 +594,8 @@ def cmd_audio(a):
         def setat(node, key, name):
             node[key] = round(ctime[name], 3)
         SB.walk_cues(S, setat)
+        if S["layout"] == "line":
+            line_times(S, S["items"])
         # item tanpa cue: bagi rata sepanjang ucapan (peringatan sudah muncul di validate)
         for key in ("items",):
             its = S.get(key) or []
@@ -475,6 +647,15 @@ def cmd_audio(a):
             say('  ✗', e)
         sys.exit(f'audio: {len(fit_errors)} scene tidak muat di targetDuration — ringkas narasi lalu ulangi')
     total = round(t, 6)
+    keys, tracks = set(), []
+    for i, S in enumerate(out):
+        if SB.clip_of(S):
+            key, tk = clip_frames(a.project, S, out[i + 1] if i + 1 < len(out) else None, fps, (W_, H_), b)
+            keys.add(key)
+            tracks += [tk] if tk else []
+    for d in glob.glob(os.path.join(b, "clips", "*")):  # potongan lama yang tidak dipakai lagi
+        if os.path.basename(d) not in keys:
+            shutil.rmtree(d)
     # concat tanpa re-encode -> durasi = jumlah persis
     lst = os.path.join(b, "concat.txt")
     open(lst, "w").write("".join(f"file '{os.path.abspath(x)}'\n" for x in finals))
@@ -492,19 +673,29 @@ def cmd_audio(a):
         sfx_path = os.path.join(b, "sfx.wav")
         n_ev = SFX.build(sfx_path, total, out)
         say(f"sfx: {n_ev} efek (whoosh transisi, pop momen penting, klik demo) tepat di waktu visual")
-    if not meta.get("music") and not sfx_path:
+    clip_a = os.path.join(b, "clips.wav") if tracks else None
+    if clip_a:
+        clip_track(clip_a, total, tracks, b)
+        say(f"klip: suara asli {len(tracks)} klip dicampur (otomatis mengecil saat narator bicara)")
+    if not meta.get("music") and not sfx_path and not clip_a:
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     else:
         cmd, fc, mixl, k = ["ffmpeg", "-y", "-v", "error", "-i", voice], "", ["[v]"], 1
+        beds = [x for x in ("music", clip_a) if x and (x != "music" or meta.get("music"))]
+        fc += f"[0:a]asplit={1 + len(beds)}[v]" + "".join(f"[sc{i}]" for i in range(len(beds))) + ";" if beds else "[0:a]anull[v];"
+        duck = "sidechaincompress=threshold=0.04:ratio=10:attack=30:release=500"
         if meta.get("music"):
             mv = float(meta.get("musicVolume", 0.14))
             fade = f"afade=t=in:d=2,afade=t=out:st={max(0,total-3):.3f}:d=3"
             cmd += ["-stream_loop", "-1", "-i", os.path.join(a.project, meta["music"])]
-            fc += f"[0:a]asplit=2[v][sc];[{k}:a]volume={mv},{fade}[m];[m][sc]sidechaincompress=threshold=0.04:ratio=10:attack=30:release=500[d];"
+            fc += f"[{k}:a]volume={mv},{fade}[m];[m][sc0]{duck}[d];"
             mixl.append("[d]")
             k += 1
-        else:
-            fc += "[0:a]anull[v];"
+        if clip_a:
+            cmd += ["-i", clip_a]
+            fc += f"[{k}:a]anull[c];[c][sc{len(beds) - 1}]{duck}[e];"
+            mixl.append("[e]")
+            k += 1
         if sfx_path:
             cmd += ["-i", sfx_path]
             fc += f"[{k}:a]volume={float(meta.get('sfxVolume', 0.6))}[x];"
@@ -602,7 +793,7 @@ def cmd_render(a, preview=False):
     if a.png:
         args.append("--png")
     node(args)
-    slug = "".join(c if c.isalnum() else "-" for c in (tl["meta"].get("title") or "video").lower()).strip("-")[:48] or "video"
+    slug = slug_of(tl)
     final = os.path.join(a.project, "out", ("preview" if preview else slug) + ".mp4")
     if not preview and os.path.exists(final):  # simpan versi lama sebelum menimpa
         arc = os.path.join(a.project, "out", "archive")
@@ -614,6 +805,9 @@ def cmd_render(a, preview=False):
         "-c:v", "copy", "-c:a", "copy", "-t", f"{tl['total']:.6f}", "-movflags", "+faststart", final])
     say(f"\nselesai → {final}")
     if not preview:
+        srt = write_srt(a.project, tl)
+        if srt:
+            say(f"subtitle → {srt}  (unggah ke YouTube sebagai teks terpisah)")
         if subprocess.run([sys.executable, os.path.join(HERE, "verify.py"), a.project, final]).returncode:
             sys.exit("render: VERIFIKASI GAGAL — video di atas belum layak diserahkan; perbaiki yang bertanda ✗ lalu ulangi")
     return final
@@ -635,7 +829,7 @@ def cmd_serve(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "brand", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
+    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "brand", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve", "srt"])
     ap.add_argument("project")
     ap.add_argument("--provider", help="override meta.tts.provider (edge|files|espeak|mock)")
     ap.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
@@ -647,7 +841,7 @@ def main():
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
     {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "brand": cmd_brand, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
-     "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve}[a.cmd](a)
+     "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve, "srt": cmd_srt}[a.cmd](a)
 
 
 if __name__ == "__main__":

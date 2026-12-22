@@ -30,6 +30,11 @@ Contoh portrait (TikTok/Reels, 12 scene): [`examples/demo-portrait`](.claude/ski
 - **Transisi** antar scene otomatis: `wipe` untuk bab baru, `zoom` untuk penekanan, `slide` untuk lanjutan, plus `morph` (item tumbuh jadi scene berikutnya).
 - **Fokus**: kartu yang sedang dibahas menyala, yang lain meredup.
 - **Demo aplikasi** (`demo`): kursor/ketukan di atas screenshot asli, zoom ke tombol, klik membuka layar berikutnya. Contoh: [`examples/demo-app`](.claude/skills/motion-video/examples/demo-app/storyboard.json).
+- **Klip video asli** (`clip`): rekaman toko, produk, atau orang bicara dengan suara aslinya.
+- **Grafik garis & donat** (`line`, `donut`) yang tergambar mengikuti ucapan.
+- **Coretan** (`marks`): lingkari, garis bawahi, stabilo, atau coret kata tepat saat diucapkan. Contoh keempatnya: [`examples/promo-warung`](.claude/skills/motion-video/examples/promo-warung/storyboard.json).
+- **Subtitle `.srt`** ikut dibuat setiap render, siap diunggah ke YouTube.
+- **Tiga konsep cerita** ditawarkan dulu bila Anda baru punya topik.
 - **Frame pertama langsung berisi** (jadi thumbnail), dan konten portrait menjauh dari area tombol TikTok/Reels/Shorts.
 - **Teks kinetik** (`kinetic`): kalimat besar yang muncul kata demi kata mengikuti suara, untuk hook.
 - **Subtitle per kata** ala TikTok atau per frasa.

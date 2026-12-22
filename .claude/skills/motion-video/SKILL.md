@@ -1,6 +1,6 @@
 ---
 name: motion-video
-description: Membuat video animasi bernarasi untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dalam format LANDSCAPE 16:9 (1920×1080, YouTube/presentasi) atau PORTRAIT 9:16 (1080×1920, TikTok/Reels/Shorts/Status), dari skrip/proyek memakai text-to-speech. Animasi menempel tepat pada kata yang diucapkan (tanpa drift), bisa dikunci ke durasi tertentu, desain flat-bersih-rapi dengan warna, tema, font, dan logo yang DIBACA dari proyek user (CSS/Tailwind/shadcn/Flutter/Android), audit sinkron otomatis. Selalu menanyakan format (portrait/landscape), subtitle, dan tema dark/light bila proyek user punya dua tema. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan/TikTok/Reels/Shorts/YouTube", "voice over", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
+description: Membuat video animasi bernarasi untuk topik apa pun — edukasi, promo produk/jasa/aplikasi, company profile, acara, pengumuman, tutorial, presentasi — dalam format LANDSCAPE 16:9 (1920×1080, YouTube/presentasi) atau PORTRAIT 9:16 (1080×1920, TikTok/Reels/Shorts/Status), dari skrip/proyek memakai text-to-speech. Animasi menempel pada kata yang diucapkan, bisa dikunci ke durasi tertentu, desain flat dan rapi dengan warna, tema, font, dan logo yang DIBACA dari proyek user (CSS/Tailwind/shadcn/Flutter/Android). Bisa memakai klip video asli user, grafik, coretan pada kata, dan subtitle .srt. Selalu menanyakan format (portrait/landscape), subtitle, dan tema dark/light bila proyek user punya dua tema. Gunakan saat user minta "buat video", "video dari skrip/teks", "text to speech jadi video", "video animasi/explainer/motion/promo/iklan/TikTok/Reels/Shorts/YouTube", "voice over", "video dari rekaman/klip saya", atau memberi skrip/outline/timestamp yang harus divisualkan dengan suara.
 ---
 
 # Motion Video — skrip → suara → animasi → MP4 (landscape / portrait)
@@ -12,7 +12,7 @@ Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-fra
 
 1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
 2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
-3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 13 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
+3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 16 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
 4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter, **dibundel** di `player/fonts/` → tampilan sama di semua komputer), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
 5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
 
@@ -25,6 +25,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 0 | Cek alat (sekali) | `doctor .` | ffmpeg/node/playwright/edge-tts siap |
 | 1 | **Intake** — tanyakan hanya yang belum jelas (lihat bawah) | — | brief |
 | 2 | Buat proyek **+ baca identitas proyek user** | `init video-saya --from <folder-kode-user>` (atau `brand video-saya --from …` kemudian) | `storyboard.json` berisi palet/tema/font/logo asli user + `brand.json` (bukti file:baris) |
+| 2b | **Tawarkan 3 konsep cerita**, tunggu pilihan (lewati bila user sudah memberi naskah/susunan) → `reference/concepts.md` | — | satu konsep terpilih |
 | 3 | **Tulis storyboard** dari skrip user (aturan di bawah) | edit `storyboard.json` | |
 | 4 | Validasi cepat | `validate video-saya` | error/peringatan batas karakter, ikon, cue |
 | 4b | **Anggaran waktu** (wajib bila user menyebut durasi/detik) | `plan video-saya` | perkiraan durasi & jumlah kata maks per scene vs target |
@@ -32,7 +33,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** (✗ = wajib diperbaiki, ⚠ = lihat di stills) |
 | 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
 | 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
-| 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
+| 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + `out/<judul>.srt` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
 
 `all <proyek>` menjalankan 4→9 berurutan (termasuk contact sheet, tanpa preview).
 `lint`/`stills`/`render` mendeteksi sendiri bila storyboard atau audio berubah dan membangun ulang timeline; `render` keluar dengan error bila VERIFIKASI gagal — jangan serahkan videonya. Preview interaktif dengan audio: `serve <proyek>` → buka `http://localhost:8765`.
@@ -47,7 +48,7 @@ Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mock
 
 | Penyebab | Pencegahan (wajib) |
 |---|---|
-| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk cara pakai aplikasi pakai `demo` (kursor/ketukan di atas screenshot asli), untuk satu screenshot diam pakai `split` + `visual.type:"phone"`. Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
+| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk cara pakai aplikasi pakai `demo` (kursor/ketukan di atas screenshot asli), untuk satu screenshot diam pakai `split` + `visual.type:"phone"`, untuk rekaman video pakai `clip`. Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
 | Elemen muncul/bergerak lalu **menabrak teks di tengah animasi** | `lint` menyampel tiap 0,25 dtk (`motion-overlap`) dan memeriksa ikon/gambar/panel/badge vs teks (`visual-overlap`). |
 | **Font sistem berbeda** (Inter tidak terpasang → font pengganti lebih lebar → teks membungkus beda, huruf menempel) | Font dibundel; runtime gagal keras bila font tidak termuat. Jangan mengganti `meta.font` tanpa file font. |
 | Teks terlalu panjang untuk kolom | Auto-fit (`fit1` rapatkan jarak → `fit2` turunkan huruf satu tingkat, tetap ≥ minimum) lalu `lint` menolak sisanya: `safe-area`, `text-overlap`, `word-break` (kata terbelah), `clipped`, `spacing`/`align` (jarak & perataan tidak konsisten). ⚠ `dense` = sudah dipadatkan otomatis — lebih rapi bila teks diringkas. |
@@ -83,6 +84,24 @@ Kursor atau titik ketuk bergerak di atas **screenshot asli user**, menekan tombo
 3. Taruh `[[cue]]` di kata kerja ("[[a]] Tekan simpan"): kursor berangkat di kata itu dan klik ±0,65 dtk kemudian. Beri jarak antar aksi ≥ 1,2 dtk; `audio` memperingatkan aksi yang terpotong.
 4. `stills` memotret **saat tiap tombol ditekan**: periksa titik ketuknya benar-benar di tombol yang dimaksud.
 5. Tampilkan hanya langkah yang membuktikan janji video (2–4 aksi per scene), akhiri dengan layar hasil.
+
+## Klip video asli user (layout `clip`, atau `visual.type:"clip"` di `split`)
+
+Rekaman toko, produk, layar, atau orang bicara tampil di dalam video. Gambarnya diambil per frame, jadi tetap tepat waktu. Format: `reference/storyboard-format.md`. Contoh: `examples/promo-warung`.
+
+1. **Lihat isinya dulu**, jangan menebak dari nama file: `ffmpeg -i klip.mp4 -vf "fps=1,scale=240:-1,tile=6x4" -frames:v 1 lembar.png` lalu **Read**. Pilih potongan `from`/`to` (detik) yang paling jelas, 3–8 dtk per potongan.
+2. Salin klip ke `assets/` proyek. Video tegak cocok untuk portrait, mendatar untuk landscape; bila berlawanan pakai `split` (`validate` memperingatkan).
+3. Suara klip **mati** secara bawaan. `"volume": 0.3` untuk suasana (otomatis mengecil saat narator bicara).
+4. **Orang bicara** → `"speech": true`: suara orang itu menjadi suara scene, tanpa TTS. `narration` = transkrip persis ucapannya. Anda tidak bisa mendengar audio: **minta transkrip ke user**, jangan mengarang ucapan orang. Potong `from`/`to` tepat sebelum dan sesudah kalimat.
+5. Pastikan user berhak memakai rekaman itu; tanyakan bila ada wajah orang lain atau data pribadi yang terlihat. Jangan memakai klip dari internet tanpa izin.
+
+## Coretan pada kata (`marks`)
+
+Lingkaran, garis bawah, stabilo, atau coret yang tergambar tepat saat katanya diucapkan: `"marks":[{"type":"circle","text":"Rp99.000","cue":"h"}]`. Berlaku di semua teks layar kecuali angka berjalan `stats`/`bars`. **Maks. 1 coretan per scene** (2–3 hanya untuk pasangan harga lama–baru), dan tidak di setiap scene. `strike` = salah/lama, `circle` = angka/kata yang harus diingat, `underline` = penegasan, `highlight` = frasa kunci dalam kalimat.
+
+## Subtitle terpisah (`.srt`)
+
+`render` selalu menulis `out/<judul>.srt` (atau `srt <proyek>` tanpa render). Ini berkas untuk diunggah sebagai teks tertutup di YouTube/Facebook, terpisah dari subtitle yang menempel di gambar (`meta.captions`); tidak perlu ditanyakan, cukup sebutkan di laporan.
 
 ## Panduan format
 
@@ -172,6 +191,9 @@ Bila user tidak menjawab: tema & warna tetap dari proyek user bila ada; bila tid
 
 Format lengkap: `reference/storyboard-format.md`. Contoh utuh 14 scene: `examples/demo/storyboard.json`.
 
+### Tiga konsep dulu
+User hanya memberi topik/produk? Tawarkan **3 konsep** dengan pintu masuk berbeda (nama, hook, alur layout, bahan yang dibutuhkan), rekomendasikan satu, tunggu pilihan. Kirim dalam satu pesan dengan pertanyaan Gerbang keputusan. Aturan & bank ide: `reference/concepts.md`. User sudah memberi naskah, susunan scene, atau bilang "langsung saja" → lewati.
+
 ### Naskah dulu, tunggu persetujuan
 Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bukti/cara → ajakan**. Hook harus terasa di ~5 detik pertama (janji nilai, pertanyaan tajam, atau angka mengejutkan); tawarkan 3 pilihan hook bila user ingin lebih menarik. Tunjukkan naskah (`build.py script <proyek>` menghasilkan `out/naskah.txt`, `--elevenlabs` menambah tag `<break>`), **tunggu disetujui**, baru storyboard/render. Untuk suara non-edge (ElevenLabs/rekaman sendiri) simpan per scene sebagai `audio/<id>.mp3` dan pakai provider `files`.
 
@@ -203,9 +225,13 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 | Pergantian bab | `section` | title ≤ 40 kar. |
 | 2–4 poin dengan penjelasan | `bullets` | title ≤ 34, text ≤ 80 |
 | Urutan/proses | `steps` (2–4) atau `timeline` (3–5) | lihat tabel di referensi |
-| Angka kunci | `stats` (1–3), `bars` (2–6) | value pendek |
+| Angka kunci | `stats` (1–3) | value pendek |
+| Membandingkan besar antar hal | `bars` (2–6) | label ≤ 20 kar. |
+| Naik-turun dari waktu ke waktu | `line` (3–8 titik, portrait 6) | satu garis; label pendek |
+| Pembagian dari satu keseluruhan | `donut` (2–5 bagian) | jumlah persen ≤ 100; > 5 bagian → gabung jadi "Lainnya" |
+| Rekaman asli user | `clip` | headline ≤ 44, ≤ 3 chip |
 | Dua pilihan/sebelum-sesudah | `compare` | 2–4 poin tiap sisi ≤ 60 kar. |
-| Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` |
+| Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` / `phone` / `clip` |
 | Cara pakai aplikasi/website | `demo` | 1–5 aksi, 1–6 screenshot |
 | Kutipan/pernyataan kuat | `quote` | ≤ 140 kar. |
 | Hook / kalimat pukulan | `kinetic` (1–6 kalimat bergantian) | ≤ 40 kar. (portrait 32) per kalimat |
@@ -245,6 +271,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 - `audio` menolak scene ("tidak muat di targetDuration") → pangkas narasi sesuai saran jumlah kata, atau naikkan target scene dan kurangi scene lain.
 - Cue terasa terlambat/terlalu awal → `meta.pacing.cueLead` (default 0.12; naikkan ke 0.2 agar visual lebih dulu).
 - Jeda antar scene terlalu panjang/pendek → `meta.pacing.lead` (0.5) / `tail` (0.7), atau per scene `pacing`.
+- Klip terlihat buram → sumbernya kecil; pakai `split`, bukan `clip` penuh. Video HP (rotasi, HDR) sudah ditangani otomatis.
 - Mau subtitle → `meta.captions: true` (otomatis menyisakan ruang bawah).
 - Scene tanpa suara (jeda visual) → kosongkan `narration` dan beri `"hold": 4`.
 - Render terhenti di tengah → ulangi `render`; TTS tidak diulang (cache), hanya render.

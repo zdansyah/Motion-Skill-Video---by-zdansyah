@@ -47,6 +47,8 @@ Karena tidak ada dekorasi, kualitas ditentukan oleh: (1) ukuran yang berani (jud
 | `growx` | garis timeline, batang | 0.6–1.1s |
 | count-up | angka stat & bar | 1.1–1.3s |
 | transisi scene | `slide`/`zoom` 0.6s · `wipe`/`morph` 0.7s · `fade` 0.5s, berpusat di batas scene | otomatis memendek bila hening antar scene sempit |
+| coretan (`marks`) | tergambar 0.4s (lingkaran 0.6s) mulai dari katanya diucapkan; `strike` memakai merah ✗, lainnya aksen | menandai satu kata, bukan hiasan |
+| line / donut | garis & irisan tumbuh sampai data yang sedang diucapkan | satu warna aksen; irisan = tingkat terang berbeda dari warna itu (tiap irisan tetap solid), bukan pelangi |
 | demo | kursor 0.6s → klik 0.65s setelah cue → layar baru membuka dari titik klik 0.4s; zoom 0.55s, gulir 0.8s | setiap gerak punya penyebab di layar |
 | kamera | mati secara bawaan (`camera: true`: skala 0.965 ↔ 1) | zoom tanpa tujuan = kesan buatan mesin |
 | fokus | item aktif: garis aksen + latar tint; item lewat: redup 45% | 0.35s |

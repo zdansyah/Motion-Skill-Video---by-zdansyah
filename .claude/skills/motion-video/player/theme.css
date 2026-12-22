@@ -40,6 +40,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .chrome{position:absolute;left:var(--pad-x);right:var(--pad-r);top:48px;height:44px;display:flex;align-items:center;justify-content:space-between;z-index:5}
 .chrome .chap{font-size:30px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:16px}
 .chrome .chap::before{content:"";width:32px;height:4px;border-radius:2px;background:var(--accent)}
+.chrome .chap:empty{visibility:hidden}
 .chrome .brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:700;letter-spacing:-.01em}
 .chrome .brand img{height:44px;width:auto;display:block}
 .chrome .brand i{width:16px;height:16px;border-radius:50%;background:var(--accent)}
@@ -214,6 +215,54 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .bar .fill{position:absolute;inset:0;border-radius:30px;background:var(--accent)} /* digeser (bukan di-scale) supaya ujungnya tetap bulat */
 .bar .vl{font-size:48px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
+/* ---------- grafik garis ---------- */
+.lc{position:relative;flex:none}
+.lc svg{position:absolute;inset:0;display:block}
+.lc .ar{fill:var(--tint)}
+.lc .ax{stroke:var(--line);stroke-width:2}
+.lc .ln{fill:none;stroke:var(--accent);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.lc .ld{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--accent);border:4px solid var(--bg)}
+.lc .lx{position:absolute;text-align:center;font-size:32px;line-height:1.3;font-weight:600;color:var(--muted);white-space:nowrap}
+.lc .lx.on{color:var(--text)}
+.lc .lv{position:absolute;padding:0 10px;border-radius:12px;background:var(--bg);font-size:40px;line-height:1.3;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lc .lv.on{font-size:56px;line-height:1.2}
+
+/* ---------- donat ---------- */
+.l-donut{height:100%;display:grid;grid-template-columns:1fr 640px;gap:96px;align-items:center}
+.l-donut .hd{font-size:64px}
+.ring{position:relative;width:640px;aspect-ratio:1;justify-self:end}
+.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:104}
+.ring .tr{stroke:var(--surface2)}
+.ring .mid{position:absolute;inset:0;display:flex;gap:8px;flex-direction:column;align-items:center;justify-content:center}
+.ring .mv{font-size:88px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
+.ring .ml{font-size:32px;line-height:1.3;font-weight:600;color:var(--muted)}
+.lg{display:flex;flex-direction:column;gap:20px;margin-top:48px}
+.lr{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:24px;font-size:40px;line-height:1.3;font-weight:600}
+.lr i{width:36px;height:36px;border-radius:10px}
+.lr b{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ---------- klip video user ---------- */
+.clipv{display:block;width:100%;height:100%}
+.panel .clipv{position:absolute;inset:0}
+.clipv.full{position:absolute;inset:0;background:var(--bg)}
+.l-clip{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:24px}
+.l-clip.top{justify-content:flex-start;flex-direction:column}
+.l-clip .chips{margin-top:0}
+.cbox{background:var(--bg);border-radius:28px;padding:28px 40px;max-width:1200px}
+.cbox .hd{font-size:60px}
+.cbox .lede{margin-top:8px;font-size:36px}
+.cap.word.solid{background:var(--bg);padding:12px 32px;border-radius:22px}
+#stage.light .cap.word.solid{background:var(--bg)}
+
+/* ---------- coretan pada kata ---------- */
+.mkw{margin:0 .16em;white-space:nowrap}
+.mk{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.mk path{fill:none;stroke:var(--accent);stroke-linecap:round;stroke-linejoin:round}
+.mk.strike path{stroke:#F26D78}
+.mk.highlight{z-index:-1}
+.mk.highlight path{stroke:color-mix(in srgb,var(--accent) 34%,var(--bg));stroke-linecap:butt}
+
 /* ============================================================
    PORTRAIT 1080x1920 (TikTok / Reels / Shorts / Status)
    Zona aman: kiri 72 · kanan 152 (tombol suka/komentar) · atas 224 · bawah 420 (nama akun & caption platform);
@@ -312,6 +361,22 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .bar .nm{grid-area:nm;font-size:44px}
 #stage.portrait .bar .vl{grid-area:vl;font-size:52px}
 #stage.portrait .bar .track{grid-area:tr;height:56px}
+#stage.portrait .lc .lx{font-size:36px}
+#stage.portrait .lc .lv{font-size:44px}
+#stage.portrait .lc .lv.on{font-size:60px}
+#stage.portrait .l-donut{grid-template-columns:1fr;gap:56px;align-content:center}
+#stage.portrait .l-donut .dt{display:contents}
+#stage.portrait .l-donut .hd-wrap{order:0}
+#stage.portrait .l-donut .hd{font-size:76px}
+#stage.portrait .ring{order:1;width:480px;justify-self:center}
+#stage.portrait .ring .ml{font-size:36px}
+#stage.portrait .ring .mv{font-size:80px}
+#stage.portrait .lg{order:2;margin-top:0}
+#stage.portrait .lr{font-size:44px}
+#stage.portrait .cbox .hd{font-size:64px}
+#stage.portrait .cbox .lede{font-size:40px}
+#stage.portrait .l-clip .chips{gap:16px}
+#stage.portrait .cap.word.solid{max-width:none}
 #stage.portrait .page{justify-content:center;gap:64px}
 #stage.portrait .page>.body{flex:none}
 
@@ -358,6 +423,12 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage .fit1 .l-demo .pts{margin-top:32px}
 #stage.portrait .fit1 .l-demo{row-gap:32px}
 #stage.portrait .fit1 .l-demo .pts{margin-top:0;gap:24px}
+
+#stage .fit1 .lg{gap:12px;margin-top:32px}
+#stage.portrait .fit1 .l-donut{gap:32px}
+#stage.portrait .fit1 .ring{width:400px}
+#stage.portrait .fit1 .lg{margin-top:0}
+#stage.portrait .fit2 .ring{width:340px}
 
 #stage .fit2 .hd{font-size:64px}
 #stage .fit2 .hd.xl{font-size:96px}
