@@ -12,11 +12,12 @@
   build.py stills   <project>         screenshot tiap scene + contact sheet (untuk dilihat sebelum render)
   build.py preview  <project>         render cepat 960x540
   build.py render   <project>         render final (1920x1080 landscape / 1080x1920 portrait) + mux + verifikasi
-  build.py all      <project>         validate → audio → lint → render → verify
+  build.py all      <project>         validate → audio → lint → stills → render → verify
   build.py serve    <project>         buka preview interaktif (audio + scrubber) di http://localhost:8765
 """
 import argparse
 import copy
+import hashlib
 import json
 import math
 import os
@@ -33,6 +34,28 @@ import brand as BR  # noqa: E402
 
 SKILL = os.path.dirname(HERE)
 SR = 48000
+TL_VERSION = 2  # naikkan bila isi timeline.json berubah → proyek lama otomatis dibangun ulang
+
+
+def pacing(meta):
+    """Jeda awal/akhir scene. Dipakai `plan` DAN `audio` supaya perkiraan = kenyataan.
+    portrait (TikTok/Reels) = ritme lebih cepat."""
+    base = {"lead": 0.35, "tail": 0.5, "cueLead": 0.12} if meta.get("format") == "portrait" else {"lead": 0.5, "tail": 0.7, "cueLead": 0.12}
+    return {**base, **meta.get("pacing", {})}
+
+
+def source_hash(project, sb, provider):
+    """Sidik jari semua masukan timeline: storyboard + provider + file audio/musik. Berubah sedikit pun → bangun ulang."""
+    sig = [TL_VERSION, provider, sb]
+    files = [sb["meta"]["music"]] if sb["meta"].get("music") else []
+    d = os.path.join(project, "audio")
+    if provider == "files" and os.path.isdir(d):
+        files += [os.path.join("audio", f) for f in sorted(os.listdir(d))]
+    for f in files:
+        p = os.path.join(project, f)
+        if os.path.exists(p):
+            sig.append([f, os.path.getsize(p), os.stat(p).st_mtime_ns])
+    return hashlib.sha1(json.dumps(sig, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def sh(cmd, **kw):
@@ -71,8 +94,8 @@ def cmd_doctor(a):
         row(True, "edge-tts (TTS gratis, perlu internet)")
     except ImportError:
         row(False, "edge-tts", "pip install edge-tts  (atau pakai provider 'files')")
-    f = subprocess.run(["fc-list"], capture_output=True, text=True).stdout if shutil.which("fc-list") else ""
-    row("Inter" in f, "font Inter terpasang", "pasang Inter (rsms.me/inter) atau set meta.font; tanpa itu dipakai font sistem")
+    fonts = [os.path.join(SKILL, "player", "fonts", f"Inter-{w}.otf") for w in ("Medium", "SemiBold", "Bold")]
+    row(all(os.path.exists(f) for f in fonts), "font Inter (dibundel)", "file di player/fonts/ hilang — pasang ulang skill")
     f2 = subprocess.run(["ffmpeg", "-filters"], capture_output=True, text=True).stdout if shutil.which("ffmpeg") else ""
     row(all(x in f2 for x in ("loudnorm", "sidechaincompress", "silencedetect")), "filter ffmpeg (loudnorm, sidechaincompress, silencedetect)")
     say("siap ✓" if ok else "ada yang kurang ✗")
@@ -85,7 +108,7 @@ def cmd_plan(a):
     Perkiraan ±10%; angka pasti baru ada setelah `audio`."""
     sb = SB.load(a.project)
     meta = sb["meta"]
-    P = {"lead": 0.5, "tail": 0.7, **meta.get("pacing", {})}
+    P = pacing(meta)
     tcfg = meta.get("tts", {})
     cps = float(tcfg.get("cps") or (15.0 if str(meta.get("lang", "id")).lower().startswith("en") else 14.0))
     try:
@@ -293,6 +316,49 @@ def fit_scene(sc, sp, fps, meta, audio, adur, words, tokens, b, i, errors):
     return audio, adur, words, frames, info
 
 
+# ----------------------------------------------------------------- gerak: transisi & teks kinetik
+TR_DUR = {"slide": 0.6, "wipe": 0.7, "zoom": 0.6, "fade": 0.5, "morph": 0.7, "none": 0.0}
+
+
+def transition(prev, S, meta):
+    """Transisi MASUK ke scene S, berpusat di batas scene (separuh di hening akhir scene lama, separuh di hening awal scene baru)
+    → durasi scene & audio tidak berubah. 'auto' = tata bahasa tetap: bab baru → wipe, penekanan → zoom, lanjutan → slide."""
+    if prev is None:
+        return {"type": "none", "dur": 0.0}
+    tr = S.get("transition") or meta.get("transition") or "auto"
+    tr = {"type": tr} if isinstance(tr, str) else dict(tr)
+    if tr["type"] == "auto":
+        if meta.get("motion") == "calm":
+            tr["type"] = "fade"
+        else:
+            tr["type"] = {"section": "wipe", "title": "wipe", "outro": "wipe", "kinetic": "zoom", "quote": "zoom", "stats": "zoom"}.get(S["layout"], "slide")
+    d = TR_DUR[tr["type"]]
+    if d:  # jangan sampai scene lama bergerak pergi saat suaranya masih bicara
+        quiet = prev["duration"] - prev["lead"] - prev["audioDur"] if prev["audioDur"] else prev["duration"] / 2
+        d = max(0.24, min(d, 2 * quiet))
+    return {**tr, "dur": round(d, 3)}
+
+
+def kinetic_times(S, sc, tokens, cues, words, sp):
+    """Tiap kata di layar muncul saat kata yang SAMA diucapkan (dicari mulai dari cue-nya sampai cue berikutnya)."""
+    items = S.get("items") or []
+    starts = [cues.get(it.get("cue"), 0) for it in sc.get("items", [])]
+    for j, it in enumerate(items):
+        k, end = starts[j], (starts[j + 1] if j + 1 < len(starts) else len(tokens))
+        at, last = [], it["at"] - 0.07
+        for w in str(it.get("text", "")).replace("*", "").split():
+            hit = next((i for i in range(k, end) if TTS.norm(tokens[i]) == TTS.norm(w) and TTS.norm(w)), None)
+            if hit is not None:
+                last, k = max(last, sp["lead"] + words[hit]["s"] - sp["cueLead"]), hit + 1
+            else:
+                last += 0.07
+            at.append(round(max(last, it["at"]), 3))
+        it["wordAt"] = at
+        nxt = items[j + 1]["at"] if j + 1 < len(items) else S["duration"]
+        if at and nxt - at[-1] < 0.6:
+            say(f"  ⚠ [{S['id']}] teks kinetik {j + 1} hanya terbaca {nxt - at[-1]:.1f}s setelah lengkap — persingkat teksnya atau beri jarak cue")
+
+
 # ----------------------------------------------------------------- audio + timeline
 def cmd_audio(a):
     sb = cmd_validate(a, quiet=True)
@@ -301,9 +367,8 @@ def cmd_audio(a):
     fps = meta.get("fps", 30)
     portrait = meta.get("format") == "portrait"
     W_, H_ = (1080, 1920) if portrait else (1920, 1080)
-    # portrait (TikTok/Reels) = ritme lebih cepat: jeda pendek, layar tidak boleh statis lama
-    P = {"lead": 0.35, "tail": 0.5, "cueLead": 0.12} if portrait else {"lead": 0.5, "tail": 0.7, "cueLead": 0.12}
-    P.update(meta.get("pacing", {}))
+    P = pacing(meta)
+    src = source_hash(a.project, sb, a.provider or meta.get("tts", {}).get("provider", "edge"))  # sebelum meta diisi nilai bawaan
     meta.setdefault("maxStaticGap", 5 if portrait else 9)
     cfg = dict(meta.get("tts", {}))
     cfg.setdefault("provider", "edge")
@@ -345,12 +410,18 @@ def cmd_audio(a):
             its = S.get(key) or []
             for j, it in enumerate(its):
                 if isinstance(it, dict) and "at" not in it:
+                    if S["layout"] == "kinetic" and j == 0:
+                        it["at"] = 0.2  # hook: kalimat pertama langsung tampil
+                        continue
                     span = adur * 0.85 if adur else 2.0
                     it["at"] = round(sp["lead"] + span * (j + 0.5) / max(1, len(its)), 3)
         if S["layout"] == "compare":
             for k, f in (("left", 0.12), ("right", 0.55)):
                 if "at" not in S.get(k, {}):
                     S.setdefault(k, {})["at"] = round(sp["lead"] + adur * f, 3)
+        if S["layout"] == "kinetic":
+            kinetic_times(S, sc, tokens, cues, words, sp)
+        S["transition"] = transition(out[-1] if out else None, S, meta)
         # pemeriksaan urutan & kedekatan dengan akhir scene
         ats = [(it.get("at"), j + 1) for j, it in enumerate(S.get("items") or []) if isinstance(it, dict)]
         for (x, jx), (y, jy) in zip(ats, ats[1:]):
@@ -424,7 +495,9 @@ def cmd_audio(a):
         cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
-    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration")},
+    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration")}
+          | {"captionStyle": meta.get("captionStyle") or ("word" if portrait else "phrase"), "motion": meta.get("motion") or "dynamic"},
+          "source": {"hash": src, "override": a.provider, "metaProvider": meta.get("tts", {}).get("provider"), "provider": cfg["provider"]},
           "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),
           "previewAudio": "build/audio_final.m4a", "scenes": out}
     json.dump(tl, open(os.path.join(b, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -451,7 +524,17 @@ def node(args):
 
 
 def need_timeline(a):
-    if not os.path.exists(os.path.join(a.project, "build", "timeline.json")):
+    """Pastikan timeline.json cocok dengan storyboard SEKARANG. Kalau tidak → bangun ulang (TTS yang tidak berubah diambil dari cache)."""
+    f = os.path.join(a.project, "build", "timeline.json")
+    if not os.path.exists(f):
+        return cmd_audio(a)
+    src = json.load(open(f, encoding="utf-8")).get("source") or {}
+    sb = SB.load(a.project)
+    mp = sb.get("meta", {}).get("tts", {}).get("provider")
+    if not a.provider and src.get("override") and src.get("metaProvider") == mp:
+        a.provider = src["override"]  # lanjutkan provider yang dipakai saat `audio --provider …`
+    if src.get("hash") != source_hash(a.project, sb, a.provider or mp or "edge"):
+        say("storyboard/audio berubah sejak timeline terakhir → timeline dibangun ulang")
         cmd_audio(a)
 
 
@@ -492,6 +575,8 @@ def cmd_render(a, preview=False):
     need_timeline(a)
     b = paths(a.project)
     tl = json.load(open(os.path.join(b, "timeline.json")))
+    if tl["source"]["provider"] == "mock":
+        say("⚠ suara masih MOCK (bunyi sintetis, bukan ucapan) — jangan diserahkan sebagai video final")
     silent = os.path.join(b, "video_preview.mp4" if preview else "video.mp4")
     args = ["render", a.project, "--out", silent, "--workers", str(a.workers)]
     if preview:
@@ -511,7 +596,8 @@ def cmd_render(a, preview=False):
         "-c:v", "copy", "-c:a", "copy", "-t", f"{tl['total']:.6f}", "-movflags", "+faststart", final])
     say(f"\nselesai → {final}")
     if not preview:
-        subprocess.run([sys.executable, os.path.join(HERE, "verify.py"), a.project, final])
+        if subprocess.run([sys.executable, os.path.join(HERE, "verify.py"), a.project, final]).returncode:
+            sys.exit("render: VERIFIKASI GAGAL — video di atas belum layak diserahkan; perbaiki yang bertanda ✗ lalu ulangi")
     return final
 
 
@@ -520,6 +606,7 @@ def cmd_all(a):
     cmd_audio(a)
     if not a.skip_lint:
         cmd_lint(a)
+    cmd_stills(a)
     cmd_render(a)
 
 

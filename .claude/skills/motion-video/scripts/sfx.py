@@ -46,8 +46,10 @@ def build(path, total, scenes, cue_lead=0.12):
     ev = 0
     for idx, sc in enumerate(scenes):
         if idx > 0:
-            put(whoosh, sc["start"] - 0.05)
-            ev += 1
+            tr = sc.get("transition") or {"type": "fade", "dur": 0.1}
+            if tr["type"] != "none":
+                put(whoosh, sc["start"] - tr["dur"] / 2)
+                ev += 1
         last = -9.0
         for at in sorted(set(sc.get("cues", {}).values())):
             t = sc["start"] + at + cue_lead * 0.5

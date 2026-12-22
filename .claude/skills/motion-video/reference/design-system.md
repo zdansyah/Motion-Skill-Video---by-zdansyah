@@ -46,7 +46,11 @@ Karena tidak ada dekorasi, kualitas ditentukan oleh: (1) ukuran yang berani (jud
 | `word` | judul besar, per kata, stagger 70 ms | 0.7s |
 | `growx` | garis timeline, batang | 0.6–1.1s |
 | count-up | angka stat & bar | 1.1–1.3s |
-Scene: fade+geser 0.5s masuk, 0.4s keluar. Latar: glow bergerak sangat lambat (deterministik). Tidak ada goyang, blur masuk, atau efek *pencar*.
+| transisi scene | `slide`/`zoom` 0.6s · `wipe`/`morph` 0.7s · `fade` 0.5s, berpusat di batas scene | otomatis memendek bila hening antar scene sempit |
+| kamera | skala 0.965 ↔ 1 sepanjang scene, tepi kiri tetap | bergantian maju/mundur; tidak pernah > 1 |
+| fokus | item aktif: garis aksen + latar tint; item lewat: redup 45% | 0.35s |
+
+Judul scene baru sudah terbawa masuk bersama transisi → tidak ada layar kosong di antara scene. Latar tetap satu warna solid. Tidak ada goyang, blur masuk, atau efek *pencar*.
 
 ## Ritme untuk video panjang
 - Setiap 2–4 scene isi, sisipkan scene "napas" (`section`, `quote`, `stats`).

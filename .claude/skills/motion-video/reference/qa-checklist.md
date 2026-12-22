@@ -4,13 +4,14 @@
 - [ ] 0 error; peringatan "item tanpa cue" = **nol** (kecuali disengaja).
 - [ ] Tabel durasi masuk akal: tiap scene 8–45 dtk; total ≈ target user (±10%).
 - [ ] Sumber timing: `boundaries`/`synthetic` (akurat) atau `anchored` (baik). Jika `estimated` → cue berjarak ≥ 0,6 dtk.
+- [ ] Peringatan "rawan salah baca oleh TTS" = nol (angka dieja, singkatan masuk `meta.pronounce`).
 - [ ] Tidak ada peringatan cue terbalik / terlalu dekat akhir scene.
 
 ## A0. Gerbang keputusan
 - [ ] **Format (portrait/landscape) sudah ditanyakan** dan `meta.format` sesuai jawaban; ritme & panjang teks sesuai format (portrait: scene pendek, hook 1–3 dtk).
 - [ ] Identitas **dibaca dari proyek user** (`brand --from`) atau dari bahan user; ringkasan warna/font/logo sudah ditunjukkan ke user. Tidak ada warna karangan.
 - [ ] Bila proyek punya dua tema: **dark/light sudah ditanyakan**; `meta.theme` sesuai jawaban.
-- [ ] Subtitle sudah **ditanyakan** dan `meta.captions` sesuai jawaban (bukan tebakan).
+- [ ] Subtitle sudah **ditanyakan** (tidak / per kata / per frasa); `meta.captions` & `captionStyle` sesuai jawaban (bukan tebakan).
 - [ ] Efek suara & musik sesuai jawaban user.
 - [ ] Harga/tanggal/syarat/nama/angka cocok dengan bahan user (tidak ada yang dikarang). Logo/nama bukan milik pihak lain.
 - [ ] Tidak ada layar statis > 9 dtk (peringatan `audio` nol).
@@ -31,6 +32,8 @@
 - [ ] Tidak ada ruang kosong janggal (scene hampir kosong → tambah poin atau ganti layout `quote`/`section`).
 - [ ] Layout berikutnya tidak identik >2 kali berturut-turut.
 - [ ] Kontras: teks muted masih terbaca (tema terang: periksa khusus).
+
+- [ ] Gerak: transisi `auto` dipakai kecuali ada alasan; morph ≤ 2; `kinetic` tidak dipakai untuk penjelasan. (Di stills, item yang redup itu wajar: yang menyala = sedang dibahas.)
 
 ## C. Setelah `render` (laporan `VERIFIKASI`)
 - [ ] Resolusi sesuai format (1920×1080 / 1080×1920), fps sesuai, jumlah frame = timeline.

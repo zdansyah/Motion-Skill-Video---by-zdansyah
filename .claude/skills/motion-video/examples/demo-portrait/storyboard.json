@@ -7,14 +7,33 @@
     "accent": "#22C55E",
     "brand": "Tips Rumah",
     "fps": 30,
-    "captions": false,
+    "captions": true,
     "tts": {
       "provider": "edge",
       "voice": "id-ID-ArdiNeural",
       "rate": "+5%"
+    },
+    "pronounce": {
+      "AC": "a se",
+      "LED": "el i di"
     }
   },
   "scenes": [
+    {
+      "id": "p00",
+      "layout": "kinetic",
+      "narration": "Tagihan listrik, [[b]] bikin kaget?",
+      "items": [
+        {
+          "text": "Tagihan *listrik*"
+        },
+        {
+          "text": "bikin *kaget?*",
+          "cue": "b",
+          "icon": "zap"
+        }
+      ]
+    },
     {
       "id": "p01",
       "layout": "title",
@@ -23,7 +42,10 @@
       "subtitle": "Tiga kebiasaan kecil, tagihan lebih ringan.",
       "subtitleCue": "sub",
       "icon": "zap",
-      "narration": "Tagihan listrik bulan ini bikin kaget? [[sub]] Tiga kebiasaan kecil ini bisa membuatnya turun, mulai hari ini."
+      "narration": "[[sub]] Tiga kebiasaan kecil ini bisa membuatnya turun, mulai hari ini.",
+      "transition": {
+        "type": "zoom"
+      }
     },
     {
       "id": "p02",
@@ -192,7 +214,8 @@
         ],
         "cue": "v"
       },
-      "narration": "[[v]] Bonus tips, pasang timer di rumah. [[a]] Atur jam tidur, dan listrik mati otomatis."
+      "narration": "[[v]] Bonus tips, pasang timer di rumah. [[a]] Atur jam tidur, dan listrik mati otomatis.",
+      "transition": "slide"
     },
     {
       "id": "p09",

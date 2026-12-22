@@ -21,6 +21,9 @@
 | `brand` | – | Teks pengganti logo |
 | `fps` | `30` | 24 / 25 / 30 / 60 |
 | `captions` | **wajib `true`/`false`** | Subtitle ucapan di bawah video. **Tanyakan user dulu**; `null`/kosong ditolak `validate`. `true` otomatis menyisakan ruang bawah |
+| `captionStyle` | portrait `word`, landscape `phrase` | `word` = beberapa kata besar, kata yang diucapkan disorot (gaya TikTok); `phrase` = satu frasa di kotak bawah |
+| `motion` | `dynamic` | `calm` = tanpa kamera & fokus, transisi `fade` |
+| `transition` | `auto` | Transisi bawaan: `auto`/`slide`/`wipe`/`zoom`/`fade`/`none` |
 | `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
 | `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
 | `font` | Inter (dibundel) | Diisi `brand` dari font proyek user: `{"family":"Poppins","files":{"500":"assets/fonts/…woff2","700":"…"}}` |
@@ -47,6 +50,8 @@
 | `narration` | teks TTS dengan penanda `[[cue]]`. Kosong + `hold` (dtk) = scene tanpa suara |
 | `chapter` | label kecil kiri-atas (tidak tampil di title/section/outro) |
 | `targetDuration` | Durasi scene **exact** (detik, dibulatkan ke frame). Suara dipercepat bila perlu, atau diberi hening bila kependekan. Tidak boleh bersama `hold` |
+| `transition` | Transisi **masuk** ke scene ini (menimpa `meta.transition`). Morph: `{"type":"morph","from":2}` — sumber: scene `title/bullets/steps/stats/split/compare`; tujuan: `split/title/outro`. Tanpa `from` = item terakhir |
+| `focus`, `camera` | `false` mematikan sorot item / gerak kamera di scene ini |
 | `chrome` | `false` untuk menyembunyikan label & logo scene itu |
 | `pacing` | override `lead/tail/cueLead` untuk scene ini |
 | `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |
@@ -95,8 +100,17 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 ### `quote`
 `text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
 
+### `kinetic` — teks besar mengikuti ucapan (hook, pernyataan kunci)
+`items:[{text(≤40, portrait ≤32, `*sorot*`), icon?, cue}]` (1–6 kalimat, tampil bergantian memenuhi layar). Item pertama boleh tanpa cue (tampil langsung).
+Tulis `text` dengan kata yang **sama** seperti di narasi → tiap kata muncul tepat saat diucapkan; kata yang tidak ada di narasi menyusul 70 ms setelah kata sebelumnya. Ukuran huruf dipilih otomatis (terbesar yang muat). Kata terpanjang ≤ 24 huruf (portrait 15). Taruh cue kalimat berikutnya setelah jeda (koma/titik) agar kata terakhir sempat terbaca.
+```json
+{"id":"hook","layout":"kinetic","narration":"Tagihan listrik, [[b]] bikin kaget?",
+ "items":[{"text":"Tagihan *listrik*"},{"text":"bikin *kaget?*","cue":"b","icon":"zap"}]}
+```
+Bila subtitle aktif dan semua kata narasi sudah ada di layar, subtitle scene itu disembunyikan (tidak dobel).
+
 ## Contoh lengkap
-`examples/demo/storyboard.json` (13 scene, semua layout).
+`examples/demo/storyboard.json` (14 scene, semua layout, morph) · `examples/demo-portrait/storyboard.json` (hook kinetik, subtitle per kata).
 
 ## Batas tambahan agar teks tidak terbelah / bertumpuk
 - Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").

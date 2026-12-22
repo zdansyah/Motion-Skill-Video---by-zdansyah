@@ -11,7 +11,7 @@ Manual:
 S=.claude/skills/motion-video/scripts/build.py
 python3 $S doctor .                         # cek alat
 python3 $S init video-saya                  # lalu edit video-saya/storyboard.json
-python3 $S all video-saya                   # validate → suara → lint → render → verifikasi
+python3 $S all video-saya                   # validate → suara → lint → stills → render → verifikasi
 python3 $S serve video-saya                 # preview interaktif dengan audio
 ```
 Butuh: `ffmpeg`, `node` + `playwright` (chromium), `python3`, `edge-tts` (`pip install edge-tts`, perlu internet) atau audio sendiri (`provider: files`).
@@ -24,14 +24,21 @@ bash .claude/skills/motion-video/scripts/install_global.sh   # → ~/.claude/ski
 ## Kenapa tidak drift
 Durasi scene diukur dari audio TTS; semua animasi dihitung dari satu fungsi `seek(t)` dan dirender frame-demi-frame; audio master disusun per-sampel. `verify.py` mengaudit onset suara tiap scene terhadap jadwal animasi.
 
-Contoh portrait (TikTok/Reels, 11 scene): [`examples/demo-portrait`](.claude/skills/motion-video/examples/demo-portrait/storyboard.json). Contoh landscape lengkap 13 scene: [`examples/demo`](.claude/skills/motion-video/examples/demo/storyboard.json). Pelajaran desain dari skill UI/UX acuan: [`reference/lessons-from-nuansa.md`](.claude/skills/motion-video/reference/lessons-from-nuansa.md).
+Contoh portrait (TikTok/Reels, 12 scene): [`examples/demo-portrait`](.claude/skills/motion-video/examples/demo-portrait/storyboard.json). Contoh landscape lengkap 14 scene: [`examples/demo`](.claude/skills/motion-video/examples/demo/storyboard.json). Pelajaran desain dari skill UI/UX acuan: [`reference/lessons-from-nuansa.md`](.claude/skills/motion-video/reference/lessons-from-nuansa.md).
+
+## Gerak
+- **Transisi** antar scene otomatis: `wipe` untuk bab baru, `zoom` untuk penekanan, `slide` untuk lanjutan, plus `morph` (item tumbuh jadi scene berikutnya).
+- **Fokus**: kartu yang sedang dibahas menyala, yang lain meredup. **Kamera** bergerak pelan sepanjang scene.
+- **Teks kinetik** (`kinetic`): kalimat besar yang muncul kata demi kata mengikuti suara, untuk hook.
+- **Subtitle per kata** ala TikTok atau per frasa.
+- Mau tenang? `"motion": "calm"`.
 
 ## Kenapa teks tidak berantakan
 - Font Inter **dibundel** (`player/fonts/`) → wrap & jarak huruf identik di semua komputer.
 - Hanya layout pustaka (grid/flex), tracking ≥ −2%, `text-wrap:balance`, jarak kelipatan 8.
 - **Auto-fit**: scene yang terlalu padat dirapatkan bertahap, tidak pernah di bawah ukuran minimum.
 - `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan.
-- Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × subtitle on/off).
+- Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × tanpa subtitle/per frasa/per kata).
 
 ## Warna & tema ikut proyek Anda
 ```bash

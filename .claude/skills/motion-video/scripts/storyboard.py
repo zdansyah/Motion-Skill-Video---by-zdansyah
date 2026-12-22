@@ -7,7 +7,10 @@ CUE_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)\]\]")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = set(json.load(open(os.path.join(HERE, "..", "player", "icons.json"))).keys())
 
-LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro"]
+LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro", "kinetic"]
+TRANSITIONS = ("auto", "slide", "wipe", "zoom", "fade", "morph", "none")
+MORPH_FROM = ("title", "bullets", "steps", "stats", "split", "compare")  # layout yang punya kotak/ikon untuk disambung
+MORPH_TO = ("split", "title", "outro")  # layout yang punya panel/ikon besar sebagai tujuan
 
 # batas karakter supaya teks selalu muat di grid (lint browser tetap jadi hakim terakhir)
 HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44}
@@ -18,7 +21,7 @@ BY_N = {  # (title_max, text_max) berdasarkan jumlah item
 VALUE_MAX = {1: 10, 2: 7, 3: 6}
 # kata terpanjang yang muat utuh di judul kolom sempit (landscape); lebih panjang → kata terbelah dua baris
 WORD_MAX = {"steps": {4: 13}, "timeline": {4: 16, 5: 13}}
-COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3)}
+COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "kinetic": (1, 6)}
 
 
 def shown_value(it, lang="id"):
@@ -69,6 +72,47 @@ def spoken_tokens(tokens, pronounce):
         out.extend(parts)
         n += len(parts)
     return " ".join(out), starts
+
+
+SATUAN = "nol satu dua tiga empat lima enam tujuh delapan sembilan sepuluh sebelas".split()
+
+
+def terbilang(n):
+    if n < 12:
+        return SATUAN[n]
+    if n < 20:
+        return SATUAN[n - 10] + " belas"
+    for base, name in ((10 ** 12, "triliun"), (10 ** 9, "miliar"), (10 ** 6, "juta"), (1000, "ribu"), (100, "ratus"), (10, "puluh")):
+        if n >= base:
+            q, r = divmod(n, base)
+            head = "se" + name if q == 1 and name in ("ribu", "ratus") else f"{terbilang(q)} {name}"
+            return head + (" " + terbilang(r) if r else "")
+
+
+def spell_id(tok):
+    """'17,5%' -> 'tujuh belas koma lima persen'; 'Rp2.450.000' -> '… rupiah'. None bila polanya tidak pasti."""
+    m = re.fullmatch(r"(Rp)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(%)?", tok)
+    if not m or len(m.group(2)) > 19 or (len(m.group(2)) > 1 and m.group(2)[0] == "0"):
+        return None
+    s = terbilang(int(m.group(2).replace(".", "")))
+    if m.group(3):
+        s += " koma " + " ".join(SATUAN[int(c)] for c in m.group(3))
+    return s + (" persen" if m.group(4) else "") + (" rupiah" if m.group(1) else "")
+
+
+def risky_speech(tokens, pronounce, lang="id"):
+    """Kata yang rawan salah dibaca TTS: angka, simbol, singkatan. -> [saran]"""
+    pr, out = {k.lower() for k in (pronounce or {})}, []
+    for t in tokens:
+        core = re.sub(r"^[^\w]+|[^\w%]+$", "", t)
+        if not core or core.lower() in pr or re.sub(r"[^\w]+$", "", core).lower() in pr:
+            continue
+        if re.search(r"\d", core) or re.search(r"[%&@/+=$€#]", t) or core == "Rp":
+            s = spell_id(core) if str(lang).lower().startswith("id") else None
+            out.append(f"'{core}'" + (f" → \"{s}\"" if s else ""))
+        elif re.fullmatch(r"[A-Z]{2,6}", core):
+            out.append(f"'{core}' (singkatan → meta.pronounce)")
+    return list(dict.fromkeys(out))
 
 
 def walk_cues(node, fn):
@@ -143,6 +187,12 @@ def validate(sb, project):
     for k in ("sfx",):
         if k in meta and not isinstance(meta[k], bool):
             errs.append(f"meta.{k} harus true/false")
+    if meta.get("captionStyle") not in (None, "phrase", "word"):
+        errs.append('meta.captionStyle harus "phrase" (per frasa) atau "word" (kata aktif disorot)')
+    if meta.get("motion") not in (None, "dynamic", "calm"):
+        errs.append('meta.motion harus "dynamic" atau "calm"')
+    if meta.get("transition") is not None and (meta["transition"] not in TRANSITIONS or meta["transition"] == "morph"):
+        errs.append(f"meta.transition harus salah satu: {', '.join(x for x in TRANSITIONS if x != 'morph')} (morph hanya per scene)")
     if meta.get("fps", 30) not in (24, 25, 30, 60):
         errs.append("meta.fps harus 24/25/30/60")
     for k in ("logo", "music"):
@@ -165,6 +215,25 @@ def validate(sb, project):
         tokens, cues = parse_narration(sc.get("narration", ""))
         if not tokens and not sc.get("hold"):
             E("narration kosong dan tidak ada `hold` (detik)")
+        risky = risky_speech(tokens, meta.get("pronounce"), meta.get("lang", "id"))
+        if risky:
+            W(f"narasi rawan salah baca oleh TTS: {'; '.join(risky[:6])}{' …' if len(risky) > 6 else ''} — eja sebagaimana diucapkan (teks layar boleh angka)")
+        tr = sc.get("transition")
+        if tr is not None:
+            ty = tr.get("type") if isinstance(tr, dict) else tr
+            if ty not in TRANSITIONS:
+                E(f"transition '{ty}' tidak dikenal. Pilih: {', '.join(TRANSITIONS)}")
+            elif ty == "morph":
+                pv = scenes[i - 1] if i else {}
+                if pv.get("layout") not in MORPH_FROM or lay not in MORPH_TO:
+                    E(f"transition morph: scene sebelumnya harus {'/'.join(MORPH_FROM)} dan scene ini harus {'/'.join(MORPH_TO)}")
+                fr = tr.get("from") if isinstance(tr, dict) else None
+                cnt = 2 if pv.get("layout") == "compare" else len(pv.get("items", []))
+                if fr is not None and (not isinstance(fr, int) or not 1 <= fr <= cnt):
+                    E(f"transition.from harus nomor item scene sebelumnya (1–{cnt})")
+        for k in ("focus", "camera"):
+            if k in sc and not isinstance(sc[k], bool):
+                E(f"{k} harus true/false")
         td = sc.get("targetDuration")
         if td is not None and (not isinstance(td, (int, float)) or td < 3):
             E("targetDuration harus angka detik ≥ 3")
@@ -227,6 +296,16 @@ def validate(sb, project):
                     E(f"item {j+1}: title > 34 karakter")
                 if len(it.get("text", "")) > 80:
                     E(f"item {j+1}: text > 80 karakter")
+            if lay == "kinetic":
+                kmax = 32 if P else 40
+                if not it.get("text"):
+                    E(f"item {j+1}: wajib ada text")
+                if len(it.get("text", "")) > kmax:
+                    E(f"item {j+1}: teks kinetik {len(it['text'])} karakter (maks {kmax}) — ambil kata kuncinya saja")
+                wk = 15 if P else 24
+                for w in re.findall(r"[^\s\-/.,:;*]+", it.get("text", "")):
+                    if len(w) > wk:
+                        E(f"item {j+1}: kata '{w}' ({len(w)} huruf) terlalu panjang untuk teks kinetik {fmt} (maks {wk})")
             if lay == "stats":
                 if "value" not in it:
                     E(f"item {j+1}: wajib ada value (angka)")
@@ -295,8 +374,8 @@ def validate(sb, project):
         for name in cues:
             if name not in used:
                 W(f"marker [[{name}]] di narasi tidak dipakai elemen mana pun")
-        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split"):
-            miss = [j + 1 for j, it in enumerate(items) if "cue" not in it]
+        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "kinetic"):
+            miss = [j + 1 for j, it in enumerate(items) if "cue" not in it and not (lay == "kinetic" and j == 0)]
             if miss:
                 W(f"item {miss} tanpa cue → waktunya ditebak rata. Tambahkan [[cue]] di narasi agar tepat dengan suara")
         if lay == "compare" and tokens:

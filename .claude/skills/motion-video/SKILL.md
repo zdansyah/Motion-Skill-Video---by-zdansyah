@@ -12,7 +12,7 @@ Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-fra
 
 1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
 2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
-3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 11 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
+3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 12 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
 4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter, **dibundel** di `player/fonts/` → tampilan sama di semua komputer), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
 5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
 
@@ -34,7 +34,8 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
 | 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
 
-`all <proyek>` menjalankan 4→9 berurutan. Preview interaktif dengan audio: `serve <proyek>` → buka `http://localhost:8765`.
+`all <proyek>` menjalankan 4→9 berurutan (termasuk contact sheet, tanpa preview).
+`lint`/`stills`/`render` mendeteksi sendiri bila storyboard atau audio berubah dan membangun ulang timeline; `render` keluar dengan error bila VERIFIKASI gagal — jangan serahkan videonya. Preview interaktif dengan audio: `serve <proyek>` → buka `http://localhost:8765`.
 
 **Wajib sebelum render final:** `lint` = OK dan Anda sudah **melihat contact sheet** (langkah 7) serta memperbaiki apa pun yang janggal. Jangan render 10 menit lalu baru menemukan teks salah.
 
@@ -53,6 +54,23 @@ Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mock
 | Gaya per scene berbeda / warna tidak cocok dengan brand user | Satu `meta.theme` + palet dari proyek user (`brand --from`) untuk seluruh video; lint menolak gradasi/bayangan. |
 
 Setelah mengubah `player/theme.css` atau `player/runtime.js` (pengembang skill), jalankan **`python3 scripts/stress.py <folder-sementara>`**: semua layout × semua jumlah item × teks di batas maksimum × kedua format × dengan/tanpa subtitle harus lint OK.
+
+## Gerak (motion) — hidup secara bawaan, tetap tertib
+
+Semua ini otomatis; storyboard biasa sudah bergerak tanpa tambahan apa pun. Durasi scene dan sinkron suara **tidak** berubah.
+
+| Gerak | Perilaku | Atur |
+|---|---|---|
+| **Transisi** | `auto`: bab/judul/penutup → `wipe` (panel aksen menyapu), penekanan (`kinetic`/`quote`/`stats`) → `zoom`, lanjutan → `slide` (portrait: geser ke atas) | `scene.transition` atau `meta.transition`: `auto · slide · wipe · zoom · fade · none` |
+| **Morph** | nomor/ikon/kartu item scene lama tumbuh menjadi panel/ikon besar scene baru | `scene.transition: {"type":"morph","from":2}` (2 = item ke-2 scene sebelumnya) |
+| **Fokus** | item yang sedang dibahas menyala, yang sudah lewat meredup, semua kembali saat narasi selesai | `scene.focus: false` untuk mematikan |
+| **Kamera** | dorong/tarik pelan 3,5% sepanjang scene | `scene.camera: false` |
+| **Teks kinetik** | layout `kinetic`: kalimat pendek memenuhi layar, kata muncul saat kata yang sama diucapkan | lihat *Pilih layout* |
+
+Aturan pakai:
+- Biarkan `auto`. Override hanya bila ada alasan cerita; **morph maks. 1–2 per video** dan hanya bila scene baru memang membahas item itu.
+- `kinetic` untuk hook, pernyataan kunci, dan jeda antar bab — bukan untuk penjelasan. Maks. ±1 per 4 scene; portrait: sangat disarankan sebagai scene pertama.
+- User minta tenang/formal → `meta.motion: "calm"` (tanpa kamera & fokus, transisi memudar).
 
 ## Panduan format
 
@@ -117,9 +135,9 @@ Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pak
    - Bila user menyebut platform, cukup konfirmasi: YouTube/presentasi/webinar/website → landscape; TikTok/Reels/Shorts/Status/Story → portrait.
    - Format menentukan ritme, bukan hanya ukuran — lihat *Panduan format* di bawah. Video yang sama untuk dua platform = dua storyboard terpisah (teks & ritme berbeda), bukan sekadar di-crop.
 0b. **Tema dark atau light?** — wajib ditanyakan **bila proyek user punya dua tema** (laporan `brand`: "proyek punya DUA tema"): *"Website/aplikasi Anda punya tema terang dan gelap — videonya mau DARK atau LIGHT?"*. Proyek hanya punya satu tema → pakai itu dan sebutkan. Tanpa proyek → tanyakan sekalian. `validate` menolak sampai `meta.theme` diisi `"dark"`/`"light"` (nilai awal = `null`). Palet tema terpilih diambil dari `meta.palette[theme]`.
-1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, subtitle per frasa di bawah**.
+1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, per kata** (besar, kata yang diucapkan disorot — gaya TikTok) / **Ya, per frasa** (kecil di bawah — gaya YouTube).
    - **Jangan pernah menyalakan subtitle/caption/transkrip di layar tanpa jawaban user.** `validate` menolak storyboard sampai `meta.captions` diisi `true`/`false` secara eksplisit (nilai awal proyek baru = `null`).
-   - Bila "Ya": `meta.captions: true` (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
+   - Bila "Ya": `meta.captions: true` + `meta.captionStyle: "word"|"phrase"` (bila kosong: portrait = per kata, landscape = per frasa) (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
 2. **Efek suara?** (pop saat elemen muncul + whoosh pergantian scene, tepat di waktu visual) → `meta.sfx`. Default **tidak** bila tidak dijawab.
 3. **Musik latar?** → `meta.music` (otomatis menurun saat ada suara). Default tidak.
 4. **Ada titik waktu yang harus pas?** (durasi total/per scene/timestamp) → bagian *Kontrol waktu*.
@@ -139,7 +157,7 @@ Bila user tidak menjawab: tema & warna tetap dari proyek user bila ada; bila tid
 
 ## Menulis storyboard
 
-Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `examples/demo/storyboard.json`.
+Format lengkap: `reference/storyboard-format.md`. Contoh utuh 14 scene: `examples/demo/storyboard.json`.
 
 ### Naskah dulu, tunggu persetujuan
 Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bukti/cara → ajakan**. Hook harus terasa di ~5 detik pertama (janji nilai, pertanyaan tajam, atau angka mengejutkan); tawarkan 3 pilihan hook bila user ingin lebih menarik. Tunjukkan naskah (`build.py script <proyek>` menghasilkan `out/naskah.txt`, `--elevenlabs` menambah tag `<break>`), **tunggu disetujui**, baru storyboard/render. Untuk suara non-edge (ElevenLabs/rekaman sendiri) simpan per scene sebagai `audio/<id>.mp3` dan pakai provider `files`.
@@ -157,7 +175,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 
 ### Narasi (untuk telinga, bukan mata)
 - Kalimat pendek (≤ 22 kata), satu gagasan per kalimat. Tulis seperti bicara.
-- **Eja angka & singkatan sebagaimana diucapkan**: "tiga puluh frame per detik", bukan "30 fps"; huruf besar yang harus dibaca per huruf → tambahkan ke `meta.pronounce` (`"HD": "ha de"`). Teks di layar boleh angka.
+- **Eja angka & singkatan sebagaimana diucapkan**: "tiga puluh frame per detik", bukan "30 fps"; huruf besar yang harus dibaca per huruf → tambahkan ke `meta.pronounce` (`"HD": "ha de"`). Teks di layar boleh angka. `validate` menandai angka/simbol/singkatan yang belum dieja dan memberi ejaannya — ikuti; singkatan yang memang dibaca apa adanya cukup didaftarkan sama (`"UMKM": "UMKM"`).
 - Jangan membaca ulang teks layar kata demi kata. Layar = ringkasan/penegas, suara = penjelasan.
 - Satu scene = satu ide, **15–45 detik** (≈ 40–110 kata). Lebih panjang → pecah.
 
@@ -176,6 +194,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 | Dua pilihan/sebelum-sesudah | `compare` | 2–4 poin tiap sisi ≤ 60 kar. |
 | Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` |
 | Kutipan/pernyataan kuat | `quote` | ≤ 140 kar. |
+| Hook / kalimat pukulan | `kinetic` (1–6 kalimat bergantian) | ≤ 40 kar. (portrait 32) per kalimat |
 
 **Ritme:** jangan pakai layout yang sama >2 scene berturut-turut; selingi layout padat (`bullets`, `steps`) dengan layout lega (`section`, `quote`, `stats`). Jangan memaksa isi: batas karakter ada agar rapi — **ringkas teksnya, jangan kecilkan font**.
 

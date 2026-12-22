@@ -4,7 +4,6 @@
     "lang": "id-ID",
     "theme": "dark",
     "accent": "#5B8CFF",
-    "accent2": "#2DD4BF",
     "logo": "assets/logo.svg",
     "brand": "Motion Skill",
     "fps": 30,
@@ -150,7 +149,11 @@
         ],
         "cue": "v"
       },
-      "narration": "[[v]] Rahasia sinkronisasinya adalah satu sumber waktu. [[a]] Suara dibuat lebih dulu. [[b]] Lalu durasi setiap scene diukur dari file audio itu sendiri. [[c]] Setelah itu, setiap animasi dipasang tepat pada kata yang diucapkan."
+      "narration": "[[v]] Rahasia sinkronisasinya adalah satu sumber waktu. [[a]] Suara dibuat lebih dulu. [[b]] Lalu durasi setiap scene diukur dari file audio itu sendiri. [[c]] Setelah itu, setiap animasi dipasang tepat pada kata yang diucapkan.",
+      "transition": {
+        "type": "morph",
+        "from": 2
+      }
     },
     {
       "id": "s07",
@@ -204,6 +207,21 @@
         "cue": "r"
       },
       "narration": "Bandingkan dengan cara lama. [[l]] Secara manual, Anda mengatur timing satu per satu, hasilnya sering meleset dari suara, dan setiap revisi berarti mengulang banyak pekerjaan. [[r]] Dengan pendekatan berbasis skrip, timing datang dari audio, sinkron di setiap frame, dan revisi cukup dengan mengubah teks."
+    },
+    {
+      "id": "s08b",
+      "layout": "kinetic",
+      "narration": "Jadi, [[a]] cukup ubah teksnya. [[b]] Videonya ikut menyesuaikan sendiri.",
+      "items": [
+        {
+          "text": "Cukup ubah *teksnya.*",
+          "cue": "a"
+        },
+        {
+          "text": "Videonya *ikut menyesuaikan*",
+          "cue": "b"
+        }
+      ]
     },
     {
       "id": "s09",

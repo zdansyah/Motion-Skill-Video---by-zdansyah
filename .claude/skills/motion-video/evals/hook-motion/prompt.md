@@ -1,0 +1,1 @@
+Buat video TikTok 20 detik tentang aplikasi kasir saya. Pembukanya harus nendang dengan teks besar, subtitle nyala per kata, dan pergantian scene-nya jangan membosankan. Tema gelap, warna #F97316, belum ada kode proyek.

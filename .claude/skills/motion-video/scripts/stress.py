@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """stress.py <outdir> — uji ketahanan layout (self-test skill).
 
-Membuat 4 proyek (landscape/portrait × tanpa/dengan subtitle) berisi SEMUA layout dengan
+Membuat 6 proyek (landscape/portrait × tanpa subtitle / per frasa / per kata) berisi SEMUA layout dengan
 SEMUA jumlah item dan teks TEPAT di batas maksimum validate, plus kasus ekstrem
 (URL panjang, kata sangat panjang, angka rupiah besar). Lalu: validate → audio (mock) → lint.
-Skill dianggap sehat bila keempat proyek lint OK. Jalankan setelah mengubah theme.css/runtime.js.
+Skill dianggap sehat bila semua proyek lint OK. Proyek dijalankan paralel. Jalankan setelah mengubah theme.css/runtime.js.
 """
 import json
 import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -103,6 +104,19 @@ def scenes_for(fmt, caps=False):
     add("quote", ["t", "au"], text=fill(110 if P else 140, 6, hl=True), textCue="t", author=fill(30, 2), authorCue="au")
     add("outro", ["a", "b", "c"], title=fill(title_max, 7, hl=True), subtitle=fill(90 if P else 110, 8), icon="bookmark",
         items=[{"icon": "check", "text": fill(28, i), "cue": c} for i, c in enumerate("abc")])
+    # teks kinetik di batas maksimum, dengan & tanpa ikon
+    kmax = 32 if P else 40
+    kw = 15 if P else 24
+    add("kinetic", list("abcd"), items=[{"text": fill(kmax, i * 3, hl=True, maxw=kw), "cue": c, **({"icon": "zap"} if i % 2 else {})} for i, c in enumerate("abcd")])
+    add("kinetic", ["a", "b"], items=[{"text": "*Stop!*", "cue": "a"}, {"text": ("Memperhitungkan *pengembangannya*" if P else "Pertanggungjawabannya *bagaimana?*")[:kmax], "cue": "b"}])
+    # morph dari tiap jenis sumber ke tiap jenis tujuan
+    add("bullets", ["a", "b"], headline="Sumber *morph*", items=[{"icon": "zap", "title": "Satu", "cue": "a"}, {"icon": "users", "title": "Dua", "cue": "b"}])
+    add("split", ["v"], transition={"type": "morph", "from": 1}, headline="Tujuan *ikon*", visual={"type": "icon", "icon": "zap", "icons": ["clock"], "cue": "v"})
+    add("split", ["v"], transition="morph", headline="Tujuan *HP*", visual={"type": "phone", "src": "assets/screen.png", "cue": "v"})
+    add("title", ["s"], transition="morph", title="Tujuan *judul*", subtitle="Selesai", subtitleCue="s", icon="users")
+    # semua jenis transisi eksplisit
+    for ty in ("slide", "wipe", "zoom", "fade", "none"):
+        add("stats", ["a", "b"], transition=ty, headline=f"Transisi *{ty}*", items=[{"value": 10, "label": "Satu", "cue": "a"}, {"value": 20, "label": "Dua", "cue": "b"}])
     # kasus ekstrem: token panjang tanpa spasi
     add("bullets", ["a", "b"], headline="Kunjungi *tokokami*", lede="www.tokokuenakbangetmurahsekali.co.id",
         items=[{"icon": "link", "title": "Pertanggungjawabannya", "text": "Hubungi https://contoh.co.id/promo-akhir-tahun", "cue": "a"},
@@ -110,39 +124,41 @@ def scenes_for(fmt, caps=False):
     return S
 
 
+def run(job):
+    out, fmt, caps = job
+    build = os.path.join(HERE, "build.py")
+    p = os.path.join(out, f"{fmt}{'-' + caps if caps else ''}")
+    shutil.rmtree(p, ignore_errors=True)
+    os.makedirs(os.path.join(p, "assets"))
+    shutil.copy(os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))
+    for size, name in (("1600x1200", "test.jpg"), ("1080x2280", "screen.png")):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}", "-frames:v", "1", os.path.join(p, "assets", name)], check=True)
+    sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": bool(caps), "theme": "dark", "logo": "assets/logo.svg",
+                   "fps": 30, "tts": {"provider": "mock"}, **({"captionStyle": caps} if caps else {})}, "scenes": scenes_for(fmt, bool(caps))}
+    json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    log = []
+    for cmd in ("validate", "audio", "lint"):
+        r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
+        tail = (r.stdout + r.stderr).strip().splitlines()
+        issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
+        if r.returncode or (cmd == "lint" and issues):
+            log += [f"\n[{fmt} {caps or 'tanpa subtitle'}] {cmd}:"] + (issues or tail[-8:])
+        if r.returncode:
+            return fmt, caps, False, len(sb["scenes"]), log
+    return fmt, caps, True, len(sb["scenes"]), log
+
+
 def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "stress")
-    build = os.path.join(HERE, "build.py")
-    demo_logo = os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg")
-    results = []
-    for fmt in ("landscape", "portrait"):
-        for caps in (False, True):
-            p = os.path.join(out, f"{fmt}{'-caps' if caps else ''}")
-            shutil.rmtree(p, ignore_errors=True)
-            os.makedirs(os.path.join(p, "assets"))
-            shutil.copy(demo_logo, os.path.join(p, "assets", "logo.svg"))
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1600x1200", "-frames:v", "1",
-                            os.path.join(p, "assets", "test.jpg")], check=True)
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x2280", "-frames:v", "1",
-                            os.path.join(p, "assets", "screen.png")], check=True)
-            sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": caps, "theme": "dark", "logo": "assets/logo.svg",
-                           "fps": 30, "tts": {"provider": "mock"}}, "scenes": scenes_for(fmt, caps)}
-            json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-            ok = True
-            for cmd in ("validate", "audio", "lint"):
-                r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
-                tail = (r.stdout + r.stderr).strip().splitlines()
-                issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
-                if r.returncode or (cmd == "lint" and issues):
-                    print(f"\n[{fmt}{' +subtitle' if caps else ''}] {cmd}:")
-                    print("\n".join(issues or tail[-8:]))
-                if r.returncode:
-                    ok = False
-                    break
-            results.append((fmt, caps, ok, len(sb["scenes"])))
+    jobs = [(out, f, c) for f in ("landscape", "portrait") for c in (None, "phrase", "word")]
+    with ThreadPoolExecutor(max(1, min(3, (os.cpu_count() or 2) - 1))) as ex:
+        results = list(ex.map(run, jobs))
+    for x in results:
+        if x[4]:
+            print("\n".join(x[4]))
     print("\nRINGKASAN STRESS TEST")
-    for fmt, caps, ok, n in results:
-        print(f"  {'✓' if ok else '✗'} {fmt:<9} {'subtitle' if caps else 'tanpa subtitle':<15} {n} scene")
+    for fmt, caps, ok, n, _ in results:
+        print(f"  {'✓' if ok else '✗'} {fmt:<9} {('subtitle ' + caps) if caps else 'tanpa subtitle':<16} {n} scene")
     sys.exit(0 if all(r[2] for r in results) else 1)
 
 
