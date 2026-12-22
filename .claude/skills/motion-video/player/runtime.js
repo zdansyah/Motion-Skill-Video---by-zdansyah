@@ -373,7 +373,7 @@ function focus(S, local) {
     const off = i < last ? ramp(local, it[i + 1].at, 0.35) : release;
     const on = ramp(local, x.at + 0.1, 0.35) * (1 - off), dim = i < last ? off * (1 - release) : 0;
     x.el.style.filter = dim > 0.004 ? `opacity(${(1 - 0.45 * dim).toFixed(3)})` : '';
-    if (!x.el.matches('.surface') || x.el.matches('.col.b')) return;
+    if (!x.el.matches('.surface') || x.el.matches('.col')) return;   // compare: warna sisi ✗/✓ punya arti sendiri, cukup diredupkan
     const q = (on * 100).toFixed(1) + '%', mix = (a, b) => (on > 0.004 ? `color-mix(in srgb, ${a} ${q}, ${b})` : '');
     x.el.style.borderColor = mix('var(--accent)', 'var(--line)');
     x.el.style.backgroundColor = mix('var(--tint)', 'var(--surface)');
