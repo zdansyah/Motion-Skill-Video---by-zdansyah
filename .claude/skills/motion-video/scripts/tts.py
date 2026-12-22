@@ -53,10 +53,13 @@ def _edge(text, cfg, out_wav):
     except ImportError:
         raise SystemExit("edge-tts belum terpasang: pip install edge-tts")
 
+    # edge-tts tidak membaca variabel lingkungan sendiri; jaringan kantor/cloud sering lewat proxy
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+
     async def go(mp3):
         com = edge_tts.Communicate(text, cfg.get("voice", "id-ID-ArdiNeural"), rate=cfg.get("rate", "+0%"),
                                    pitch=cfg.get("pitch", "+0Hz"), volume=cfg.get("volume", "+0%"),
-                                   boundary="WordBoundary")
+                                   boundary="WordBoundary", proxy=proxy)
         bounds = []
         with open(mp3, "wb") as f:
             async for ch in com.stream():
