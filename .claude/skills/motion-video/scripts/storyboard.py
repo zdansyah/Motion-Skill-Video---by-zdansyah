@@ -217,7 +217,8 @@ def validate_story(sc, lay, meta, P, project, E, W):
 
 def validate_flow(scenes, meta, W):
     """Pemeriksaan satu video utuh: tidak terasa seperti slide deck, tidak ada scene yang 'beda sendiri'."""
-    lays = [s.get("layout") for s in scenes]
+    # demo di bingkai HP dan demo di browser tampil berbeda → dihitung sebagai jenis visual yang berbeda
+    lays = [f"demo ({s.get('frame', 'browser')})" if s.get("layout") == "demo" else s.get("layout") for s in scenes]
     n = len(lays)
     for i in range(2, n):
         if lays[i] and lays[i] == lays[i - 1] == lays[i - 2]:
@@ -288,6 +289,8 @@ def validate(sb, project):
         if bad:
             errs.append(f"meta.palette.{name}: {', '.join(bad)} harus hex solid #RRGGBB (tanpa gradasi/transparansi)")
             continue
+        if tp.get("fill") is not None and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(tp["fill"])):
+            errs.append(f"meta.palette.{name}: fill harus hex solid #RRGGBB")
         c = {k: BR.parse_color(tp[k]) for k in need}
         if BR.contrast(c["text"], c["bg"]) < 4.5:
             errs.append(f"meta.palette.{name}: teks {tp['text']} vs latar {tp['bg']} kontras {BR.contrast(c['text'], c['bg']):.1f}:1 (< 4.5) — tidak terbaca")

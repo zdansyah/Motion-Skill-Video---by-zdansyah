@@ -225,6 +225,23 @@ def cmd_brand(a):
         meta["font"] = {"family": fam, "files": rel}
     else:
         meta.pop("font", None)
+    # font judul (bila proyek memakai font berbeda untuk heading)
+    meta.pop("fontDisplay", None)
+    fd_ = o.get("fontDisplay")
+    if fd_:
+        dst, files = os.path.join(a.project, "assets", "fonts"), dict(fd_["files"])
+        if not files and not a.no_download:
+            files = BR.fetch_google_font(fd_["family"], dst)
+        if files:
+            os.makedirs(dst, exist_ok=True)
+            rel = {}
+            for w, fp in files.items():
+                if os.path.dirname(os.path.abspath(fp)) != os.path.abspath(dst):
+                    shutil.copy(fp, os.path.join(dst, os.path.basename(fp)))
+                rel[w] = os.path.join("assets", "fonts", os.path.basename(fp))
+            meta["fontDisplay"] = {"family": fd_["family"], "files": rel}
+        else:
+            o["notes"].append(f"font judul {fd_['family']} tidak tersedia — judul memakai font utama")
     # bentuk sudut komponen (radius) ikut proyek user
     if o.get("shape"):
         meta["shape"] = o["shape"]
@@ -316,6 +333,17 @@ def cmd_audio(a):
         cfg["provider"] = a.provider
     say(f"format={meta.get('format')} {W_}x{H_} · TTS: provider={cfg['provider']} voice={cfg.get('voice','-')} fps={fps}")
 
+    if cfg["provider"] == "edge":  # ambil suara beberapa scene sekaligus ke cache; loop di bawah lalu membacanya berurutan
+        from concurrent.futures import ThreadPoolExecutor
+
+        def warm(sc):
+            tokens, _ = SB.parse_narration(sc.get("narration", ""))
+            if tokens:
+                text, starts = SB.spoken_tokens(tokens, meta.get("pronounce"))
+                TTS.synthesize(a.project, sc["id"], tokens, text, starts, cfg)
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(warm, sb["scenes"]))
+
     t, out, finals, report, fit_errors = 0.0, [], [], [], []
     for i, sc in enumerate(sb["scenes"]):
         sp = {**P, **sc.get("pacing", {})}
@@ -366,6 +394,8 @@ def cmd_audio(a):
             print(f"  ⚠ [{sc['id']}] ada cue di {max(late):.2f}s, terlalu dekat akhir scene ({dur:.2f}s)", flush=True)
         first = {"statement": lambda: (S.get("lines") or [{}])[0].get("at", 0.3), "quote": lambda: S.get("textAt", 0.3),
                  "bignum": lambda: 0 if S.get("from") is not None else S.get("valueAt", 0.4)}.get(S["layout"])
+        if S["layout"] in ("bullets", "steps", "stats", "bars", "flow"):  # hanya judul yang tampil sampai item pertama disebut
+            first = lambda: (S.get("items") or [{}])[0].get("at", 0)
         if first and first() > 2.5:
             print(f"  ⚠ [{sc['id']}] layar kosong {first():.1f}s di awal — pindahkan cue pertama lebih awal"
                   + (" atau isi `from` (angka awal, mis. angka lama) agar tampil dulu" if S["layout"] == "bignum" else ""), flush=True)
@@ -434,7 +464,7 @@ def cmd_audio(a):
         cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
-    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration")},
+    tl = {"meta": {k: v for k, v in meta.items() if k not in ("tts", "pronounce", "brandSource", "themeOptions")},
           "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),
           "previewAudio": "build/audio_final.m4a", "scenes": out}
     json.dump(tl, open(os.path.join(b, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)

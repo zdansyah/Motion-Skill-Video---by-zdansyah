@@ -107,7 +107,9 @@ Video harus terasa satu keluarga dengan website/aplikasi user. **Sebelum menulis
 2. **Baca laporannya dan tunjukkan ringkasannya ke user** (warna aksen, latar, font, logo, sumbernya). Peran yang tidak ditemukan ditandai *turunan*; aksen "BAWAAN SKILL" artinya proyek tidak punya warna brand → **tanyakan**.
 3. Tidak ada kode? Ambil dari bahan user (logo, screenshot, brosur, website): warna dari logo/brand, bukan selera Anda. Tidak ada bahan sama sekali → tanyakan warna brand & logo; bila user menyerahkan, pakai bawaan skill dan **sebutkan** di laporan.
 4. Gradasi di brand **diratakan** ke warna solid dominan (video tetap flat). Logo bergradasi → minta versi flat, atau pakai dengan izin user.
-5. Satu video = satu tema + satu palet. Jangan mencampur, jangan menambah warna di luar palet (kecuali merah ✗ di `compare`).
+5. **Laporan `brand` itu dugaan yang harus dicocokkan** dengan tampilan asli proyek (README, screenshot): aksen & warna bidang (`fill`) benar? font judul benar? Bila logo digambar di komponen (`Logo.tsx`, `Logo.kt`), file yang ditemukan bisa jadi hanya favicon: salin path SVG aslinya ke `assets/logo.svg` dengan warna untuk tema terpilih.
+6. **Fakta dari proyek juga dicek statusnya**: README bisa menyebut fitur yang di aplikasinya masih "segera hadir". Yang belum jalan tidak diklaim di narasi; sampaikan ke user.
+7. Satu video = satu tema + satu palet. Jangan mencampur, jangan menambah warna di luar palet (kecuali merah ✗ di `compare`).
 
 ## Gerbang keputusan — TANYAKAN dulu, jangan putuskan sendiri
 

@@ -2,7 +2,7 @@
 
 Prinsip anti-drift: durasi scene SELALU diukur dari file audio hasil TTS (ffprobe),
 tidak pernah ditebak. Timing kata (untuk cue animasi) berasal dari:
-  1. boundary asli dari engine (edge)            -> akurat ~30ms
+  1. boundary asli dari engine (edge), dikoreksi terhadap audio yang terukur (boundary_lag) -> akurat ~30ms
   2. 'anchored': kata dipetakan ke jeda nyata di audio (silencedetect) -> ~100ms
   3. 'estimated': proporsional terhadap rentang bicara yang terukur   -> ~150-250ms
 """
@@ -226,6 +226,26 @@ def map_bounds(spoken, bounds):
 
 
 # ---------------------------------------------------------------- public
+def boundary_lag(wav, sp):
+    """Selisih TETAP antara boundary engine dan bunyi yang benar-benar terdengar. Edge menandai kata ±90 ms sebelum bunyinya
+    (jeda tetap dari layanannya), jadi animasi akan muncul terlalu dini. Diukur dari audio itu sendiri: median(akhir hening − awal kata)
+    pada kata pertama dan kata sesudah jeda. Di luar 0–250 ms dianggap salah ukur → tidak dikoreksi."""
+    ends = [e for _, e in silences(wav)[0] if e is not None]
+    diffs = []
+    for i, (s, _) in enumerate(sp):
+        if i and s - sp[i - 1][1] < 0.08:
+            continue
+        near = [e - s for e in ends if -0.06 <= e - s <= 0.28]
+        if near:
+            diffs.append(min(near, key=abs))
+    if not diffs:
+        return 0.0
+    diffs.sort()
+    n = len(diffs)
+    m = diffs[n // 2] if n % 2 else (diffs[n // 2 - 1] + diffs[n // 2]) / 2
+    return round(m, 4) if 0 < m <= 0.25 else 0.0
+
+
 def synthesize(project, sid, tokens, spoken_text, spoken_starts, cfg):
     """-> dict(audio, duration, words=[{w,s,e}], timing)"""
     provider = cfg.get("provider", "edge")
@@ -264,7 +284,11 @@ def synthesize(project, sid, tokens, spoken_text, spoken_starts, cfg):
             sp, timing = estimate(spoken, wav)
         info = {"spoken": sp, "timing": timing}
         json.dump(info, open(meta, "w"))
-    sp = info["spoken"]
+    if info["timing"] == "boundaries" and "lag" not in info:  # juga untuk cache lama
+        info["lag"] = boundary_lag(wav, info["spoken"])
+        json.dump(info, open(meta, "w"))
+    lag, end = info.get("lag", 0.0), duration(wav)
+    sp = [(min(s + lag, end), min(e + lag, end)) for s, e in info["spoken"]]
     words = []
     for i, w in enumerate(tokens):
         a = spoken_starts[i]

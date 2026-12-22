@@ -169,6 +169,12 @@ def main():
             '<rect x="125" y="190" width="42" height="80" fill="var(--accent)"/><path d="M310 270V170"/><circle cx="310" cy="130" r="46"/></svg>')
         sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": caps, "theme": "light" if caps else "dark", "shape": "soft" if caps else "rounded", "logo": "assets/logo.svg",
                        "fps": 30, "tts": {"provider": "mock"}}, "scenes": scenes_for(fmt, caps)}
+        # palet dengan warna bidang terpisah (lime terang + tulisan gelap), dan catatan sumber di semua demo
+        if caps:
+            sb["meta"]["palette"] = {"light": {"bg": "#F6F7F4", "surface": "#FFFFFF", "surface2": "#EEF0EC", "line": "#E2E5DF", "text": "#0D1012", "muted": "#50585E", "accent": "#4A7A00", "fill": "#C6FF32"}}
+        for x in sb["scenes"]:
+            if x["layout"] == "demo":
+                x["source"] = "Contoh catatan sumber yang cukup panjang" if fmt == "portrait" else "Contoh catatan sumber yang panjangnya mendekati batas delapan puluh karakter"
         json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         ok = True
         for cmd in ("validate", "audio", "lint"):

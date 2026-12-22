@@ -32,7 +32,7 @@ ROLE_NAMES = {
     "surface2": ["muted", "secondary", "surface-2", "surface2", "elevated", "bg-muted", "subtle", "accent-bg", "surface-variant", "surface-container-high"],
     "line": ["border", "line", "divider", "outline", "stroke", "input", "border-color", "separator", "dividercolor"],
     "text": ["foreground", "text", "fg", "on-background", "on-surface", "body-color", "text-color", "content", "text-primary", "onbackground", "onsurface", "textcolor"],
-    "muted": ["muted-foreground", "text-muted", "text-secondary", "secondary-foreground", "subtle-foreground", "placeholder", "text-subtle", "muted-text", "on-surface-variant", "textsecondary"],
+    "muted": ["muted-foreground", "text-muted", "text-secondary", "secondary-foreground", "subtle-foreground", "placeholder", "text-subtle", "muted-text", "text-2", "text2", "on-surface-variant", "textsecondary"],
     "accent": ["brand", "primary", "brand-primary", "color-brand", "accent", "main", "theme", "tint", "highlight", "colorprimary", "primarycolor", "seedcolor", "ring", "cta"],
 }
 DARK_HINT = re.compile(r"\.dark\b|data-theme\s*=\s*['\"]?dark|data-mode\s*=\s*['\"]?dark|prefers-color-scheme:\s*dark|\.theme-dark|\[dark\]|:is\(\.dark|night", re.I)
@@ -153,6 +153,9 @@ class Found:
         self.fonts = []                          # (family, bukti)
         self.font_files = []
         self.logos = []
+        self.logo_components = []                # Logo.tsx/.vue/.kt: logo asli sering digambar di komponen, bukan file svg
+        self.display_fonts = []                  # font khusus judul (--display, --font-heading, h1{font-family})
+        self.uses = {}                           # berapa kali var(--x) dipakai di seluruh proyek
         self.dark_signals = []
         self.light_signals = []
 
@@ -179,14 +182,21 @@ def scan_css(path, text, F, rel):
                 F.dark_signals.append(ev)
             if "gradient" in val:
                 F.gradients.append((val[:80], ev))
-            if re.match(r"--font-(sans|body|base|primary|heading|display)$", name) or name in ("--font", "--font-family"):
+            if re.match(r"--(?:font-)?(heading|headings|display|title)(-font)?$", name) and re.match(r"['\"]?[A-Za-z][\w ]+['\"]?\s*(,|$)", val):
+                F.display_fonts.append((val.split(",")[0].strip().strip("'\""), ev))
+                return
+            if re.match(r"--font-(sans|body|base|primary)$", name) or name in ("--font", "--font-family"):
                 F.fonts.append((val.split(",")[0].strip().strip("'\""), ev))
             F.put(scope, name, val, ev)
             return
         pm = re.match(r"(background(?:-color|-image)?|color|border-color|font-family)\s*:\s*(.+)$", decl, re.S)
         if pm:
             prop, val = pm.groups()
-            root_sel = re.search(r"(^|[\s,])(html|body|:root)\b", sel)
+            # hanya bila elemen yang DITUJU memang halaman: ":root[data-theme=dark] .btn" bukan latar halaman
+            targets = [re.split(r"[\s>+~]+", x.strip())[-1] for x in (stack[-1] if stack else "").split(",")]
+            root_sel = any(re.match(r"(html|body|:root)(?![\w-])", x) for x in targets)
+            if prop == "font-family" and any(re.match(r"h1(?![\w-])", x) for x in targets) and "var(" not in val:
+                F.display_fonts.append((val.split(",")[0].strip().strip("'\""), ev))
             if prop == "font-family" and root_sel:
                 F.fonts.append((val.split(",")[0].strip().strip("'\""), ev))
             if "gradient" in val:
@@ -255,6 +265,30 @@ def scan_objlike(text, F, rel, scope_hint=None):
         F.colors.append((rgb, f"{rel}:{line}"))
 
 
+MATERIAL = {"primary": "primary", "background": "background", "surface": "surface", "surfacecontainer": "card", "surfacevariant": "surface-variant",
+            "surfacecontainerhigh": "surface-container-high", "onsurfacevariant": "on-surface-variant", "outline": "outline", "onbackground": "on-background", "onsurface": "on-surface"}
+
+
+def scan_compose(text, F, rel):
+    """Jetpack Compose: darkColorScheme(primary = Brand.Volt, …) — nilai boleh merujuk `val Volt = Color(0x…)`. -> True bila ada."""
+    defs = {m.group(1): m.group(2) for m in re.finditer(r"val\s+(\w+)\s*(?::\s*Color\s*)?=\s*(Color\(0x[0-9A-Fa-f]{8}\))", text)}
+    found = False
+    for m in re.finditer(r"\b(dark|light)ColorScheme\s*\(", text):
+        depth, i = 1, m.end()
+        while i < len(text) and depth:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        for kv in re.finditer(r"(\w+)\s*=\s*(Color\(0x[0-9A-Fa-f]{8}\)|[\w.]+)", text[m.end():i]):
+            role, v = MATERIAL.get(kv.group(1).lower()), kv.group(2)
+            v = v if v.startswith("Color(") else defs.get(v.split(".")[-1])
+            if role and v and parse_color(v):
+                F.put(m.group(1), role, v, f"{rel}:{text.count(chr(10), 0, m.end() + kv.start()) + 1}")
+                found = True
+        if m.group(1) == "dark":
+            F.dark_signals.append(rel)
+    return found
+
+
 def scan(root):
     F = Found()
     for p in walk(root):
@@ -274,6 +308,12 @@ def scan(root):
                 continue
             text = open(p, encoding="utf-8", errors="ignore").read()
         except OSError:
+            continue
+        for m in re.finditer(r"var\(\s*(--[\w-]+)", text):
+            F.uses[m.group(1)] = F.uses.get(m.group(1), 0) + 1
+        if re.fullmatch(r"(brand|app)?-?(logo|wordmark)(mark|type)?\.(tsx|jsx|vue|svelte|kt|astro)", low):
+            F.logo_components.append(p)
+        if ext == ".kt" and "ColorScheme" in text and scan_compose(text, F, rel):
             continue
         if ext == ".json" and low in ("package-lock.json", "yarn.lock", "composer.lock", "tsconfig.json"):
             continue
@@ -345,9 +385,26 @@ def pick(F, scope, role):
                 if role in ("surface2",) and n.endswith("foreground"):
                     continue
                 rgb = resolve(F, scope, val)
+                if rgb and role == "surface2":  # permukaan = dekat dengan latar; "secondary" sering justru warna teks/tombol
+                    bg = pick(F, scope, "bg")
+                    if bg and contrast(rgb, bg[0]) > 2.5:
+                        continue
                 if rgb:
                     return rgb, ev, n
     return None
+
+
+SEMANTIC = r"destructive|danger|error|warn|success|chart|info|heart|zone|star|text|ink|soft|shadow"
+
+
+def most_used_brand(F, scope):
+    """Proyek tanpa token bernama accent/primary (mis. --volt): variabel berwarna yang PALING BANYAK dipakai = warna brand."""
+    best = None
+    for n, val in {**F.raw.get("light", {}), **F.raw.get(scope, {})}.items():
+        c, k = resolve(F, scope, val), F.uses.get(n, 0)
+        if c and k >= 3 and sat(c) >= 0.35 and lum(c) > 0.03 and not re.search(SEMANTIC, n) and (not best or k > best[1]):
+            best = (c, k, n)
+    return (best[0], f"{best[2]} (variabel berwarna paling sering dipakai, {best[1]}×)") if best else None
 
 
 def build_theme(F, scope, accent_hint=None):
@@ -366,9 +423,34 @@ def build_theme(F, scope, accent_hint=None):
             n, c, e = (pref or cands)[0]
             ev["accent"] = f"{n} @ {e} (primary '{hexc(t['accent'])}' monokrom → pakai warna brand berwarna)"
             t["accent"] = c
+    if "accent" not in t:
+        got = most_used_brand(F, scope)
+        if got:
+            t["accent"], ev["accent"] = got
+    # warna brand terlalu samar di latar tema ini → pakai versi terbaca yang SUDAH dibuat proyek sendiri (mis. --accent-text)
+    if "accent" in t and "bg" in t and contrast(t["accent"], t["bg"]) < 2.2:
+        for n, (v, e) in F.vars[scope].items():
+            c = resolve(F, scope, v)
+            if c and sat(c) >= 0.35 and re.search(r"accent|brand|primary|link", n) and contrast(c, t["bg"]) >= 3:
+                ev["accent"] = f"{n} @ {e} (versi terbaca dari {hexc(t['accent'])} untuk tema ini, buatan proyek)"
+                t["accent"] = c
+                break
     if "accent" not in t and accent_hint:
         t["accent"], ev["accent"] = accent_hint
     return t, ev
+
+
+def brand_fill(F, scope, t):
+    """Tema terang sering memakai dua peran: aksen TEKS yang gelap dan warna BIDANG brand yang terang (tombol, stabilo).
+    -> warna bidang bila serumpun dengan aksen tapi terlalu terang untuk teks; selain itu None (aksen dipakai untuk keduanya)."""
+    got = most_used_brand(F, scope)
+    if not got or "accent" not in t or "bg" not in t:
+        return None
+    h = lambda c: colorsys.rgb_to_hls(*c)[0] * 360
+    gap = abs(h(got[0]) - h(t["accent"]))
+    if min(gap, 360 - gap) <= 25 and contrast(got[0], t["bg"]) < 2.2 and contrast(t["accent"], t["bg"]) >= 3:
+        return got
+    return None
 
 
 def complete(t, ev, dark):
@@ -456,7 +538,7 @@ def analyze(root):
     if not acc and F.colors:  # tidak ada nama token: warna berwarna paling sering dipakai
         freq = {}
         for c, e in F.colors:
-            if sat(c) >= 0.35 and 0.1 < lum(c) < 0.8:
+            if sat(c) >= 0.35 and 0.05 < lum(c) < 0.93:
                 freq.setdefault(hexc(c), [0, e])[0] += 1
         if freq:
             hx, (n, e) = max(freq.items(), key=lambda x: x[1][0])
@@ -467,6 +549,9 @@ def analyze(root):
             t["accent"], ev["accent"] = acc, acc_ev
         t, notes = complete(dict(t), ev, scope == "dark")
         out["themes"][scope] = {r: hexc(t[r]) for r in ROLES}
+        bf = brand_fill(F, scope, t)
+        if bf:
+            out["themes"][scope]["fill"], ev["fill"] = hexc(bf[0]), bf[1]
         out["notes"] += [f"[{scope}] {n}" for n in notes]
     out["hasLight"], out["hasDark"] = has["light"], has["dark"]
     out["askTheme"] = has["light"] and has["dark"]
@@ -484,6 +569,20 @@ def analyze(root):
                 if not p.endswith(".woff") or wt not in files:
                     files.setdefault(wt, p)
     out["font"] = {"family": fam, "files": files, "evidence": [e for f, e in F.fonts if f == fam][:3]}
+    disp = [f for f, _ in F.display_fonts if f and not re.search(r"var\(|inherit|system-ui|sans-serif|serif|monospace", f, re.I)]
+    df = max(set(disp), key=disp.count) if disp else None
+    if df and df != fam:
+        key = re.sub(r"\W", "", df).lower()
+        fl = {}
+        for f_fam, w, p in F.font_files:
+            base = os.path.basename(p).lower()
+            if (f_fam and re.sub(r"\W", "", f_fam).lower() == key) or key in re.sub(r"\W", "", base):
+                fl.setdefault(w or next((v for k_, v in (("extrabold", "800"), ("semibold", "600"), ("bold", "700")) if k_ in base), "400"), p)
+        out["fontDisplay"] = {"family": df, "files": fl, "evidence": [e for f, e in F.display_fonts if f == df][:2]}
+    out["logoComponents"] = sorted(F.logo_components)[:4]
+    if F.logo_components:
+        out["notes"].append(f"logo digambar di komponen {os.path.relpath(out['logoComponents'][0], root)} — file yang ditemukan mungkin hanya favicon. "
+                            "Bandingkan, lalu salin path SVG asli ke assets/logo.svg (jangan digambar ulang)")
     out["shape"], out["shapeEvidence"] = scan_shape(root)
     # logo: svg > png, 'logo' > 'icon', yang paling dangkal
     def score(p):
@@ -513,11 +612,13 @@ def report(o):
         if not o["hasLight" if sc == "light" else "hasDark"]:
             continue
         L.append(f"  palet {sc}:")
-        for r in ROLES:
+        for r in ROLES + (["fill"] if o["themes"][sc].get("fill") else []):
             L.append(f"    {r:<9}{o['themes'][sc][r]}   {o['evidence'][sc].get(r, 'turunan')}")
     f = o["font"]
     L.append(f"  font           : {f['family'] or '(tidak ditemukan → Motion Sans/Inter bawaan)'}"
              + (f"  file: {', '.join(f'{w}:{os.path.basename(p)}' for w, p in sorted(f['files'].items()))}" if f["files"] else ("  (tanpa file lokal)" if f["family"] else "")))
+    if o.get("fontDisplay"):
+        L.append(f"  font judul     : {o['fontDisplay']['family']}  ({', '.join(o['fontDisplay']['evidence'])})")
     L.append(f"  bentuk sudut   : {o['shape'] + '  (' + o['shapeEvidence'] + ')' if o.get('shape') else '(tidak ditemukan → rounded)'}")
     L.append(f"  logo kandidat  : {', '.join(os.path.relpath(p, o['source']) for p in o['logos'][:4]) or '(tidak ada — minta ke user)'}")
     for n in o["notes"]:

@@ -83,7 +83,8 @@ for sc in tl["scenes"]:
     # suara nyata boleh mulai sedikit lebih awal/lambat dari estimasi kata pertama (napas/attack), toleransi 0.30 s
     d_on, d_off = on - exp_on, off - exp_off
     worst_on, worst_off = max(worst_on, abs(d_on)), max(worst_off, abs(d_off))
-    if abs(d_on) > 0.30:
+    # boundary asli sudah dikoreksi terhadap audionya → tuntutannya lebih ketat
+    if abs(d_on) > (0.15 if sc.get("timing", "").startswith("boundaries") else 0.30):
         bad.append(f"[{sc['id']}] onset suara {on:.2f}s vs jadwal {exp_on:.2f}s (Δ{d_on:+.2f})")
     if abs(d_off) > 0.45 and sc.get("timing", "").startswith(("boundaries", "synthetic")):
         bad.append(f"[{sc['id']}] akhir suara {off:.2f}s vs jadwal {exp_off:.2f}s (Δ{d_off:+.2f})")

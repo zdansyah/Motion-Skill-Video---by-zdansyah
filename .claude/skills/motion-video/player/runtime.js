@@ -13,7 +13,8 @@ const easeOut = p => 1 - Math.pow(1 - p, 3);
 let TL, ICONS, M, stage, scenes = [], chromeEls = {}, capChunks = [], capEl, PORTRAIT = false;
 const cols = (g, n) => { if (!PORTRAIT) g.style.gridTemplateColumns = `repeat(${n},1fr)`; };
 
-const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// angka dan satuannya tidak boleh terpisah baris ("5 km")
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/(\d) ([a-zA-Z]{1,3})(?![\w])/g, '$1\u00a0$2');
 const rich = s => esc(s).replace(/\*([^*]+)\*/g, '<span class="hl">$1</span>');
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const icon = (name, cls = '') =>
@@ -271,7 +272,9 @@ L.timeline = (S, d, root) => {
     const when = h('div', 'when t', esc(it.label || '')); const rail = h('div', 'rail');
     const seg = h('div', 'seg'); seg.style.left = i === 0 ? '34px' : '0'; seg.style.right = i === n - 1 ? 'calc(100% - 34px)' : '0';
     if (n === 1) seg.style.display = 'none';
-    const node = h('div', 'node'); rail.append(seg, node);
+    // rangka samar tampil sejak awal supaya layar tidak kosong; terisi aksen tepat saat disebut
+    const gs = seg.cloneNode(), gn = h('div', 'node gh'); gs.classList.add('gh');
+    const node = h('div', 'node'); rail.append(gs, gn, seg, node); R(S, gs, 'fade', 0.4, 0.5); R(S, gn, 'fade', 0.4 + i * 0.08, 0.5);
     c.append(when, rail, h('div', 'ct t', esc(it.title)));
     if (it.text) c.appendChild(h('div', 'cx t', esc(it.text)));
     g.appendChild(c);
@@ -288,8 +291,8 @@ function timelineV(S, d, root) {
   const body = h('div', 'body'); const g = h('div', 'tlv'); const items = d.items || [], n = items.length;
   items.forEach((it, i) => {
     const row = h('div', 'itv blk');
-    const rail = h('div', 'rail'); const node = h('div', 'node'); rail.appendChild(node);
-    let seg = null; if (i < n - 1) { seg = h('div', 'seg'); rail.appendChild(seg); }
+    const rail = h('div', 'rail'); const gn = h('div', 'node gh'), node = h('div', 'node'); rail.append(gn, node); R(S, gn, 'fade', 0.4 + i * 0.08, 0.5);
+    let seg = null; if (i < n - 1) { const gs = h('div', 'seg gh'); seg = h('div', 'seg'); rail.prepend(gs, seg); R(S, gs, 'fade', 0.4, 0.5); }
     const c = h('div', 'cnt');
     c.append(h('div', 'when t', esc(it.label || '')), h('div', 'ct t', esc(it.title)));
     if (it.text) c.appendChild(h('div', 'cx t', esc(it.text)));
@@ -333,18 +336,28 @@ function setupChrome() {
 function setupCaptions() {
   capEl = h('div', 'cap t'); stage.appendChild(capEl);
   for (const sc of TL.scenes) {
-    const ws = sc.words || []; let cur = [];
-    const flush = () => {
-      if (!cur.length) return;
-      capChunks.push({ text: cur.map(x => x.w).join(' '), s: sc.start + cur[0].s, e: sc.start + cur[cur.length - 1].e + 0.25 });
-      cur = [];
-    };
-    for (const w of ws) {
-      cur.push(w);
-      const len = cur.map(x => x.w).join(' ').length;
-      if (/[.!?…]$/.test(w.w) || (len > 38 && /[,;:]$/.test(w.w)) || len > 56) flush();
+    const ws = sc.words || [], len = a => a.map(x => x.w).join(' ').length, MAX = 56;
+    const put = a => capChunks.push({ text: a.map(x => x.w).join(' '), s: sc.start + a[0].s, e: sc.start + a[a.length - 1].e + 0.25 });
+    const sents = []; let cur = [];
+    for (const w of ws) { cur.push(w); if (/[.!?…]$/.test(w.w)) { sents.push(cur); cur = []; } }
+    if (cur.length) sents.push(cur);
+    // kalimat 1–2 kata ("Halo.") menempel ke kalimat berikutnya, tidak berkedip sendirian
+    for (let i = 0; i < sents.length - 1; i++) if (len(sents[i]) < 14 && len(sents[i]) + len(sents[i + 1]) < MAX) { sents[i + 1] = [...sents[i], ...sents[i + 1]]; sents[i] = []; }
+    // kalimat panjang dibagi SEIMBANG, sebisa mungkin sesudah koma: tidak ada sisa satu kata di baris terakhir
+    for (const s of sents) {
+      if (!s.length) continue;
+      const L0 = len(s), k = Math.ceil(L0 / MAX), ideal = L0 / k, best = [0], prev = [0];
+      for (let j = 1; j <= s.length; j++) {
+        best[j] = Infinity;
+        for (let i = 0; i < j; i++) {
+          const n = len(s.slice(i, j)); if (n > MAX && j - i > 1) continue;
+          const c = best[i] + ((n - ideal) / 10) ** 2 + 6 + (j < s.length && !/[,;:]$/.test(s[j - 1].w) ? 5 : 0) + (n < 14 ? 30 : 0);
+          if (c < best[j]) { best[j] = c; prev[j] = i; }
+        }
+      }
+      const cuts = []; for (let j = s.length; j > 0; j = prev[j]) cuts.unshift([prev[j], j]);
+      cuts.forEach(([i, j]) => put(s.slice(i, j)));
     }
-    flush();
   }
   for (let i = 0; i < capChunks.length - 1; i++) capChunks[i].e = Math.min(capChunks[i].e, capChunks[i + 1].s);
 }
@@ -451,6 +464,8 @@ function sceneOverflows(S) {
   seek(S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45));
   const SAFE = safeRect(), bad = r => r.width > 0 && (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2);
   for (const e of S.el.querySelectorAll('.blk, .t')) if (bad(e.getBoundingClientRect())) return true;
+  const note = S.el.querySelector('.srcnote'); // isi tidak boleh menyentuh catatan sumber (HP di landscape punya kolom sendiri)
+  if (note) { const y = note.getBoundingClientRect().top - 12; for (const e of S.el.querySelectorAll('.body .blk')) if (!e.closest('.php .dframe') && e.getBoundingClientRect().bottom > y) return true; }
   if (brokenWords(S.el).length) return true;
   for (const hd of S.el.querySelectorAll('.hd')) {
     const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
@@ -648,17 +663,24 @@ window.lint = () => {
   const pal = M.palette && M.palette[M.theme];
   if (pal) for (const k of ['bg', 'surface', 'surface2', 'line', 'text', 'muted', 'accent']) if (pal[k]) stage.style.setProperty('--' + k, pal[k]);
   if (M.accent) stage.style.setProperty('--accent', M.accent);
+  const fill = !M.accent && pal && pal.fill; // warna bidang brand (tombol/stabilo) bila berbeda dari aksen teks, mis. lime terang + tulisan hitam
+  if (fill) { stage.style.setProperty('--fill', fill); stage.style.setProperty('--tk', '28%'); stage.style.setProperty('--stab', fill); }
   // teks di atas warna aksen: putih atau gelap, mana yang lebih terbaca
   const acc = getComputedStyle(stage).getPropertyValue('--accent').trim();
   const L = hx => { const n = parseInt(hx.slice(1), 16), f = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
-  if (/^#[0-9a-f]{6}$/i.test(acc)) { const la = L(acc); stage.style.setProperty('--on-accent', (1.05 / (la + 0.05)) >= ((la + 0.05) / 0.0575) ? '#FFFFFF' : '#0B1020'); }
+  if (/^#[0-9a-f]{6}$/i.test(acc)) { const la = L(acc); stage.style.setProperty('--on-accent', (1.05 / (la + 0.05)) >= ((la + 0.05) / 0.0575) ? '#FFFFFF' : '#0B1020');
+    if (fill) stage.style.setProperty('--on-fill', 1.05 / (L(fill) + 0.05) >= (L(fill) + 0.05) / 0.0575 ? '#FFFFFF' : M.theme === 'light' ? pal.text : pal.bg); }
   if (M.font && M.font.family) {
     const css = Object.entries(M.font.files || {}).map(([w, f]) => `@font-face{font-family:"${M.font.family}";font-weight:${w};src:url("${asset(f)}")}`).join('');
     document.head.appendChild(h('style', null, css + `#stage{--font:"${M.font.family}","Motion Sans",sans-serif}`));
   }
+  if (M.fontDisplay && M.fontDisplay.family) {
+    const css = Object.entries(M.fontDisplay.files || {}).map(([w, f]) => `@font-face{font-family:"${M.fontDisplay.family}";font-weight:${w};src:url("${asset(f)}")}`).join('');
+    document.head.appendChild(h('style', null, css + `#stage{--font-d:"${M.fontDisplay.family}",var(--font,"Motion Sans"),sans-serif}`));
+  }
   // bentuk sudut ikut proyek user (radius komponen di kodenya): rounded / soft / sharp
   stage.style.setProperty('--rk', { rounded: 1, soft: 0.5, sharp: 0.12 }[M.shape] ?? 1);
-  stage.style.setProperty('--brand-c', acc); stage.style.setProperty('--on-brand', getComputedStyle(stage).getPropertyValue('--on-accent').trim() || '#FFFFFF');
+  stage.style.setProperty('--brand-c', fill || acc); stage.style.setProperty('--on-brand', getComputedStyle(stage).getPropertyValue(fill ? '--on-fill' : '--on-accent').trim() || '#FFFFFF');
   for (const sc of TL.scenes) if (sc.visual && sc.visual.type === 'draw') sc_svg[sc.visual.src] = await fetch(asset(sc.visual.src)).then(r => r.text());
   setupBackground(); setupChrome(); if (M.captions) setupCaptions();
   TL.scenes.forEach((sc, i) => scenes.push(buildScene(sc, i)));
@@ -672,6 +694,8 @@ window.lint = () => {
     const bad = faces.filter(f => f.status !== 'loaded');
     if (bad.length) throw new Error(`font "${fam}" gagal dimuat (${bad.map(f => f.weight).join(',')}) — cek file font`);
   } else window.__FONT_LOCAL__ = fam;
+  if (M.fontDisplay) { const f = M.fontDisplay.family, w = Object.keys(M.fontDisplay.files || {}); await Promise.all(w.map(x => document.fonts.load(`${x} 40px "${f}"`)));
+    if ([...document.fonts].some(x => x.family.replace(/["']/g, '') === f && x.status !== 'loaded')) throw new Error(`font judul "${f}" gagal dimuat — cek file font`); }
   await Promise.all([...document.images].map(im => im.decode().catch(() => {})));
   fitScenes();
   seek(0);

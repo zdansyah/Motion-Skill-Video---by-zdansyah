@@ -148,6 +148,7 @@ L.evidence = (S, d, root) => {
 L.demo = (S, d, root) => {
   const page = h('div', 'page'); head(S, d, page);
   const phone = d.frame === 'phone', steps = d.steps || [];
+  if (phone && steps.length) page.classList.add('php'); // landscape: HP memakai tinggi layar penuh di sisi kanan, bukan sisa ruang di bawah judul
   const body = h('div', 'body'), g = h('div', 'demo ' + (phone ? 'dphone' : 'dwide'));
   const list = h('div', 'dl'), ats = steps.map((s, i) => A(s.at, 1 + i * 2)), rows = [];
   steps.forEach((s, i) => { const r = h('div', 'ds surface blk', `<div class="dn t">${i + 1}</div><div class="dtx t">${esc(s.label)}</div>`); list.appendChild(r); rows.push(r); R(S, r, 'left', ats[i], 0.55); });

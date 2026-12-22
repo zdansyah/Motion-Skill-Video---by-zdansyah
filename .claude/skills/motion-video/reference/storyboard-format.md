@@ -15,6 +15,7 @@
 | `lang` | `id-ID` | Lokal pemformatan angka (`1.250` vs `1,250`) |
 | `theme` | **wajib** | `"dark"` \| `"light"`. Ikut proyek user; bila proyek punya dua tema **tanyakan user**. `null` ditolak `validate` |
 | `palette` | dari `brand` | `{"light":{bg,surface,surface2,line,text,muted,accent}, "dark":{…}}` — hex solid, dibaca dari proyek user. Dicek kontras (teks ≥ 4.5:1) |
+| `palette.<tema>.fill` | dari `brand` (opsional) | Warna **bidang** brand bila berbeda dari aksen teks, mis. lime terang untuk tombol/stabilo + hijau tua untuk teks. Dipakai di nomor, ikon judul, stabilo, scene `tone:"accent"` |
 | `brandSource`, `themeOptions` | dari `brand` | Folder proyek sumber & tema yang tersedia (bukti, jangan diisi manual) |
 | `accent` | – | Hanya bila tidak ada `palette`: satu warna aksen hex dari logo/brand user (menimpa aksen palet) |
 | `shape` | `rounded` | Bentuk sudut kartu/panel: `rounded` \| `soft` \| `sharp`. Diisi `brand` dari radius komponen proyek user |
@@ -27,6 +28,7 @@
 | `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
 | `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
 | `font` | Inter (dibundel) | Diisi `brand` dari font proyek user: `{"family":"Poppins","files":{"500":"assets/fonts/…woff2","700":"…"}}` |
+| `fontDisplay` | dari `brand` (opsional) | Font khusus judul & angka besar bila proyek memakai dua font. Bentuknya sama dengan `font` |
 | `tts` | lihat bawah | Provider & suara |
 | `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |
 | `pacing` | `{lead:.5, tail:.7, cueLead:.12}` | Hening awal/akhir scene (dtk) & berapa dtk elemen muncul *sebelum* kata |
@@ -128,6 +130,7 @@ Titik tanpa cue diisi di antara cue terdekat; beri cue minimal di titik awal, ti
 `headline`, `frame`: `browser` \| `phone` \| `none` (foto/peta/diagram), `src`, `url`, `steps:[{label(≤42), x, y, w, h, cue}]` (maks. 4; portrait 3), `wideCue` (kamera mundur).
 - `x,y,w,h` = **pecahan 0–1 dari ukuran gambar**. Jangan ditebak: `build.py grid <gambar>` membuat kisi, Read hasilnya, lalu isi.
 - Per langkah: `src` lain (pindah layar), `"click":false` (tanpa kursor, mis. menunjuk angka), `"zoom":false` (tanpa mendekat).
+- `frame:"phone"` di landscape memakai tinggi layar penuh di sisi kanan. Kartu yang disebut tapi tidak muat di satu layar → potret posisi gulir berikutnya dan pasang sebagai `src` langkah itu.
 - `cursor:false` untuk seluruh scene, `maxZoom` bawaan 2.2. Screenshot sebaiknya lebar ≥ 2000px agar tetap tajam.
 
 ### `reveal` — sebelum/sesudah
