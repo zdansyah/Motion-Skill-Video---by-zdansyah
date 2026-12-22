@@ -307,7 +307,7 @@ L.kinetic = (S, d, root) => {
       [...x.querySelectorAll('.wi')].forEach((e, k) => {
         if (!e.matches('.hl')) return;
         const on = it.wordAt ? it.wordAt[k] : 0.3; busy(S, on, 0.2);
-        S.ticks.push(local => { const q = (ramp(local, on, 0.18) * 100).toFixed(1) + '%'; e.style.backgroundColor = `color-mix(in srgb, var(--accent) ${q}, transparent)`; e.style.color = `color-mix(in srgb, var(--on-accent,#fff) ${q}, var(--accent))`; });
+        S.ticks.push(local => { const q = (ramp(local, on, 0.18) * 100).toFixed(1) + '%'; e.style.backgroundColor = `color-mix(in srgb, var(--accent) ${q}, var(--tint))`; e.style.color = `color-mix(in srgb, var(--on-accent,#fff) ${q}, var(--accent))`; });
       });
     }
     // kalimat lama selesai pergi SEBELUM kalimat baru masuk → tidak pernah bertumpuk
