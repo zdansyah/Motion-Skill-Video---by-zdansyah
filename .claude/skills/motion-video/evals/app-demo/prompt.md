@@ -1,0 +1,1 @@
+Buat video TikTok 25 detik yang menunjukkan cara pakai aplikasi kasir saya: buka beranda, tekan tombol catat, isi, lalu simpan. Screenshot-nya ada di folder `screenshots/`. Subtitle per kata, tema terang, pakai efek suara.

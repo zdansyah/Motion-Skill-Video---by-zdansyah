@@ -21,7 +21,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
   --bg:#0B1020; --surface:#141B30; --surface2:#1E2740;
   --line:#26304D; --text:#F4F6FF; --muted:#A3AEC8;
   --accent:#5B8CFF; --accent2:#2DD4BF; --shadow:none; --tint:color-mix(in srgb,var(--accent) 14%,var(--bg));
-  --pad-x:120px; --pad-top:128px; --pad-bot:96px;
+  --pad-x:120px; --pad-r:120px; --pad-top:128px; --pad-bot:96px;
   position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
   background:var(--bg);color:var(--text);
   font-family:var(--font,'Motion Sans',sans-serif);
@@ -37,7 +37,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .bg{position:absolute;inset:0;background:var(--bg);pointer-events:none}
 
 /* ---------- chrome (label bab, logo, progress) ---------- */
-.chrome{position:absolute;left:var(--pad-x);right:var(--pad-x);top:48px;height:44px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+.chrome{position:absolute;left:var(--pad-x);right:var(--pad-r);top:48px;height:44px;display:flex;align-items:center;justify-content:space-between;z-index:5}
 .chrome .chap{font-size:30px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:16px}
 .chrome .chap::before{content:"";width:32px;height:4px;border-radius:2px;background:var(--accent)}
 .chrome .brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:700;letter-spacing:-.01em}
@@ -47,7 +47,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .progress b{position:absolute;left:0;top:0;height:100%;width:0;background:var(--accent)}
 
 /* ---------- captions ---------- */
-.cap{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:64px;z-index:6;max-width:1500px;text-align:center;text-wrap:balance;
+.cap{position:absolute;left:var(--pad-x);right:var(--pad-r);margin:0 auto;width:max-content;bottom:64px;z-index:6;max-width:1500px;text-align:center;text-wrap:balance;
   font-size:40px;line-height:1.3;font-weight:600;padding:16px 40px;border-radius:22px;background:rgba(6,10,24,.72);color:#fff;
   opacity:0}
 #stage.light .cap{background:rgba(255,255,255,.92);color:#0B1226;box-shadow:var(--shadow)}
@@ -64,7 +64,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .ghost>div{grid-area:1/1}
 
 /* ---------- scene & primitives ---------- */
-.scene{position:absolute;inset:0;padding:var(--pad-top) var(--pad-x) var(--pad-bot);display:none;transform-origin:var(--pad-x) 50%;will-change:transform} /* tepi kiri tetap: judul selalu sejajar label bab saat kamera bergerak.
+.scene{position:absolute;inset:0;padding:var(--pad-top) var(--pad-r) var(--pad-bot) var(--pad-x);display:none;transform-origin:var(--pad-x) 50%;will-change:transform} /* tepi kiri tetap: judul selalu sejajar label bab saat kamera bergerak.
    will-change WAJIB: tanpa ini Chrome membulatkan baseline teks ke piksel → teks meloncat 1px saat kamera bergerak pelan */
 .page{height:100%;display:flex;flex-direction:column;gap:48px}
 .page>.hd-wrap{flex:none}
@@ -172,6 +172,30 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 .l-quote .by{font-size:34px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:20px}
 .l-quote .by::before{content:"";width:56px;height:4px;border-radius:2px;background:var(--accent)}
 
+/* ---------- demo aplikasi: judul + langkah, lalu layar asli di dalam bingkai HP/browser ---------- */
+.l-demo{height:100%;display:grid;grid-template-columns:1fr 760px;gap:96px;align-items:center}
+.l-demo .hd{font-size:64px}
+.l-demo .pts{margin-top:48px}
+.l-demo .pt b{flex:none;width:48px;height:48px;margin-top:-2px;border-radius:50%;display:grid;place-items:center;font-size:30px;line-height:1;font-weight:700;background:var(--accent);color:var(--on-accent,#fff)}
+.dv{min-height:0;align-self:stretch;display:grid;place-items:center;padding:40px;border-radius:40px;background:var(--tint);border:1px solid var(--line)}
+.dv .frame{--h:774px;height:var(--h);border:12px solid var(--text);border-radius:52px;overflow:hidden;background:var(--surface)}
+#stage.caps .dv .frame{--h:670px}
+.dv .screen{position:relative;overflow:hidden;height:100%;aspect-ratio:1/2.05;background:var(--surface)} /* rasio = DEV_RATIO di storyboard.py */
+.dv .layer{position:absolute;inset:0;overflow:hidden;background:var(--surface)}
+.dv .plane{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
+.dv .shot{display:block;width:100%;height:auto}
+.dv .hit{position:absolute;background:var(--accent);border-radius:12px;opacity:0}
+.dv .cur{position:absolute;left:0;top:0;width:72px;height:72px;transform-origin:0 0}
+.dv .cur.dot{margin:-36px 0 0 -36px;transform-origin:50% 50%;border-radius:50%;border:5px solid #fff;background:color-mix(in srgb,var(--accent) 72%,transparent)}
+.l-demo.browser{grid-template-columns:500px 1fr;gap:64px}
+.l-demo.browser .hd{font-size:56px}
+.l-demo.browser .dv{align-self:center;padding:0;border:0;background:none;display:block}
+.l-demo.browser .frame,#stage.caps .l-demo.browser .frame{height:auto;width:100%;border:2px solid var(--line);border-radius:28px}
+.l-demo.browser .screen{height:auto;width:100%;aspect-ratio:16/9}
+.dv .urlbar{height:68px;display:flex;align-items:center;gap:32px;padding:0 28px;background:var(--surface2)}
+.dv .urlbar i{width:18px;height:18px;border-radius:50%;background:var(--muted);margin-right:-20px}
+.dv .url{font-size:30px;line-height:1.3;font-weight:600;color:var(--muted);white-space:nowrap;margin-left:8px}
+
 /* ---------- timeline ---------- */
 .tl{width:100%;display:grid}
 .tl .it{position:relative;padding:0 20px;display:flex;flex-direction:column;align-items:flex-start}
@@ -192,15 +216,16 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 
 /* ============================================================
    PORTRAIT 1080x1920 (TikTok / Reels / Shorts / Status)
-   Zona aman: samping 72 · atas 200 (UI platform) · bawah 260 (caption/tombol UI);
-   dengan subtitle bawah 470. Satu kolom, teks lebih besar (min 36px).
+   Zona aman: kiri 72 · kanan 152 (tombol suka/komentar) · atas 224 · bawah 420 (nama akun & caption platform);
+   dengan subtitle bawah 580 (subtitle sendiri berhenti di y=1500). Satu kolom, teks lebih besar (min 36px).
    ============================================================ */
-#stage.portrait{--pad-x:72px;--pad-top:200px;--pad-bot:260px}
-#stage.portrait.caps{--pad-bot:470px}
-#stage.portrait .chrome{left:72px;right:72px;top:120px}
+#stage.portrait{--pad-x:72px;--pad-r:152px;--pad-top:224px;--pad-bot:420px}
+#stage.portrait.caps{--pad-bot:580px}
+#stage.portrait.caps.capword{--pad-bot:540px} /* subtitle per kata selalu satu baris */
+#stage.portrait .chrome{top:136px}
 #stage.portrait .chrome .chap{font-size:36px}
 #stage.portrait .progress{top:0;bottom:auto}
-#stage.portrait .cap{bottom:300px;max-width:920px;font-size:44px}
+#stage.portrait .cap{bottom:420px;max-width:856px;font-size:44px}
 #stage.portrait .cap.word{font-size:64px;max-width:none}
 #stage.portrait .eyebrow{font-size:36px}
 #stage.portrait .hd{font-size:80px;line-height:1.12}
@@ -246,6 +271,23 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .panel.icon .sat.s3{left:auto;top:auto;right:44px;bottom:44px}
 #stage.portrait .panel.code .ln{font-size:36px}
 #stage.portrait .panel.code{height:auto}
+
+#stage.portrait .l-demo{grid-template-columns:auto 1fr;gap:48px 40px;align-content:center}
+#stage.portrait .l-demo .dl{display:contents}
+#stage.portrait .l-demo .hd-wrap{grid-column:1/-1}
+#stage.portrait .l-demo .hd{font-size:72px}
+#stage.portrait .l-demo .pts{grid-column:2;grid-row:2;margin-top:0;gap:32px}
+#stage.portrait .l-demo .pt{flex-direction:column;gap:12px}
+#stage.portrait .l-demo .pt b{width:56px;height:56px;font-size:36px}
+#stage.portrait .l-demo .dv{grid-column:1;grid-row:2;align-self:center;padding:0;border:0;background:none;display:block}
+#stage.portrait .dv .frame{--h:1040px}
+#stage.portrait.caps .dv .frame{--h:940px}
+#stage.portrait .l-demo.browser{grid-template-columns:minmax(0,1fr)}
+#stage.portrait .l-demo.browser .pts{grid-column:1;grid-row:3}
+#stage.portrait .l-demo.browser .pt{flex-direction:row;gap:20px}
+#stage.portrait .l-demo.browser .frame{height:auto}
+#stage.portrait .dv .url{font-size:36px}
+#stage.portrait .dv .urlbar{height:80px}
 
 #stage.portrait .cmp{grid-template-columns:1fr;gap:24px}
 #stage.portrait .vs{position:relative;left:auto;top:auto;margin:0;justify-self:center}
@@ -311,6 +353,11 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .fit1 .l-title .art{width:360px;height:360px}
 #stage.portrait .fit1 .l-title .art .core{width:168px;height:168px;margin:-84px 0 0 -84px;font-size:80px;border-radius:48px}
 #stage.portrait .fit1 .bars{gap:32px}
+#stage.portrait .fit1 .dv .frame{--h:800px}
+#stage.portrait .fit2 .dv .frame{--h:640px}
+#stage .fit1 .l-demo .pts{margin-top:32px}
+#stage.portrait .fit1 .l-demo{row-gap:32px}
+#stage.portrait .fit1 .l-demo .pts{margin-top:0;gap:24px}
 
 #stage .fit2 .hd{font-size:64px}
 #stage .fit2 .hd.xl{font-size:96px}
@@ -333,6 +380,13 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden}
 #stage.portrait .fit2 .badge{width:80px;height:80px;font-size:44px}
 #stage.portrait .fit2 .step .no{width:80px;height:80px;font-size:40px}
 #stage.portrait .fit2 .step{grid-template-columns:80px 1fr}
+#stage.portrait .fit2 .page{gap:32px}
+#stage.portrait .fit2 .col{padding:28px 36px;gap:16px}
+#stage.portrait .fit2 .cmp{gap:12px}
+#stage.portrait .fit2 .vs{width:60px;height:60px}
+#stage.portrait .fit2 .l-title{gap:40px}
+#stage.portrait .fit2 .l-title .art{width:280px;height:280px}
+#stage.portrait .fit2 .l-title .art .core{width:132px;height:132px;margin:-66px 0 0 -66px;font-size:64px;border-radius:40px}
 #stage .fit2 .card{padding:20px 28px;gap:28px}
 #stage .fit2 .badge{width:72px;height:72px;font-size:40px;border-radius:20px}
 #stage .panel.code{height:auto}

@@ -12,7 +12,7 @@ Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-fra
 
 1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
 2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
-3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 12 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
+3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 13 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
 4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter, **dibundel** di `player/fonts/` → tampilan sama di semua komputer), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
 5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
 
@@ -47,7 +47,7 @@ Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mock
 
 | Penyebab | Pencegahan (wajib) |
 |---|---|
-| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk demo aplikasi pakai `split` + `visual.type:"phone"` (screenshot dalam bingkai HP, `badge` status di DALAM panel). Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
+| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk cara pakai aplikasi pakai `demo` (kursor/ketukan di atas screenshot asli), untuk satu screenshot diam pakai `split` + `visual.type:"phone"`. Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
 | Elemen muncul/bergerak lalu **menabrak teks di tengah animasi** | `lint` menyampel tiap 0,25 dtk (`motion-overlap`) dan memeriksa ikon/gambar/panel/badge vs teks (`visual-overlap`). |
 | **Font sistem berbeda** (Inter tidak terpasang → font pengganti lebih lebar → teks membungkus beda, huruf menempel) | Font dibundel; runtime gagal keras bila font tidak termuat. Jangan mengganti `meta.font` tanpa file font. |
 | Teks terlalu panjang untuk kolom | Auto-fit (`fit1` rapatkan jarak → `fit2` turunkan huruf satu tingkat, tetap ≥ minimum) lalu `lint` menolak sisanya: `safe-area`, `text-overlap`, `word-break` (kata terbelah), `clipped`, `spacing`/`align` (jarak & perataan tidak konsisten). ⚠ `dense` = sudah dipadatkan otomatis — lebih rapi bila teks diringkas. |
@@ -64,13 +64,25 @@ Semua ini otomatis; storyboard biasa sudah bergerak tanpa tambahan apa pun. Dura
 | **Transisi** | `auto`: bab/judul/penutup → `wipe` (panel aksen menyapu), penekanan (`kinetic`/`quote`/`stats`) → `zoom`, lanjutan → `slide` (portrait: geser ke atas) | `scene.transition` atau `meta.transition`: `auto · slide · wipe · zoom · fade · none` |
 | **Morph** | nomor/ikon/kartu item scene lama tumbuh menjadi panel/ikon besar scene baru | `scene.transition: {"type":"morph","from":2}` (2 = item ke-2 scene sebelumnya) |
 | **Fokus** | item yang sedang dibahas menyala, yang sudah lewat meredup, semua kembali saat narasi selesai | `scene.focus: false` untuk mematikan |
-| **Kamera** | dorong/tarik pelan 3,5% sepanjang scene | `scene.camera: false` |
+| **Frame pertama** | scene pertama sudah menampilkan judul sejak frame 0 (frame itu jadi thumbnail); kata sorot hook menyala saat diucapkan | jangan beri `headlineCue`/`titleCue` di scene pertama — `lint` menolak |
+| **Kamera** | **mati** secara bawaan: zoom pelan terus-menerus tanpa tujuan membuat video terasa buatan mesin. Zoom yang punya tujuan ada di `demo` | `meta.camera: true` / `scene.camera: true` bila user memintanya |
 | **Teks kinetik** | layout `kinetic`: kalimat pendek memenuhi layar, kata muncul saat kata yang sama diucapkan | lihat *Pilih layout* |
 
 Aturan pakai:
 - Biarkan `auto`. Override hanya bila ada alasan cerita; **morph maks. 1–2 per video** dan hanya bila scene baru memang membahas item itu.
 - `kinetic` untuk hook, pernyataan kunci, dan jeda antar bab — bukan untuk penjelasan. Maks. ±1 per 4 scene; portrait: sangat disarankan sebagai scene pertama.
-- User minta tenang/formal → `meta.motion: "calm"` (tanpa kamera & fokus, transisi memudar).
+- User minta tenang/formal → `meta.motion: "calm"` (tanpa fokus, transisi memudar).
+- **Isi jeda, jangan biarkan layar diam > 3 dtk.** Penjelasan kartu bisa menyusul judulnya (`textCue` pada item `bullets`/`steps`/`timeline`/`stats`), dan poin `compare` bisa muncul satu per satu (`{"text":"…","cue":"x"}`). Lihat `examples/demo` scene s03 dan s08.
+
+## Demo aplikasi/website (layout `demo`)
+
+Kursor atau titik ketuk bergerak di atas **screenshot asli user**, menekan tombol, lalu layar berikutnya terbuka dari titik yang ditekan. Format & aksi: `reference/storyboard-format.md`. Contoh: `examples/demo-app`.
+
+1. **Minta screenshot asli** dari user (sebutkan layar mana saja), atau ambil sendiri dari aplikasi/website user yang bisa dibuka. **Jangan pernah menggambar tampilan palsu**; satu tombol karangan merusak kepercayaan.
+2. **Read** tiap screenshot, ukur tombolnya, tulis `target: [x, y, lebar, tinggi]` dalam piksel screenshot itu.
+3. Taruh `[[cue]]` di kata kerja ("[[a]] Tekan simpan"): kursor berangkat di kata itu dan klik ±0,65 dtk kemudian. Beri jarak antar aksi ≥ 1,2 dtk; `audio` memperingatkan aksi yang terpotong.
+4. `stills` memotret **saat tiap tombol ditekan**: periksa titik ketuknya benar-benar di tombol yang dimaksud.
+5. Tampilkan hanya langkah yang membuktikan janji video (2–4 aksi per scene), akhiri dengan layar hasil.
 
 ## Panduan format
 
@@ -82,13 +94,14 @@ Aturan pakai:
 | Scene | 15–45 dtk, 40–110 kata | **5–12 dtk, 15–35 kata** |
 | Hook | ≤ 15 dtk | **1–3 detik pertama** harus menarik |
 | Jeda `lead`/`tail` | 0.5 / 0.7 dtk | 0.35 / 0.5 dtk (otomatis) |
-| Layar statis maks | 9 dtk | **5 dtk** (otomatis) |
-| Zona aman | samping 120, atas 120, bawah 96 | samping 72, **atas 200 & bawah 260 kosong** (UI platform); 470 bila subtitle |
+| Layar diam maks | 3 dtk (⚠ `still`) | 3 dtk (⚠ `still`) |
+| Zona aman | samping 120, atas 120, bawah 96 | kiri 72, **kanan 152** (tombol suka/komentar), **atas 224, bawah 420** (nama akun & caption); subtitle berhenti di y=1500 |
 | Tata letak | 2 kolom (teks kiri, visual kanan), baris horizontal | **1 kolom bertumpuk**, timeline vertikal, kartu langkah berbaris |
 | Teks minimum | 30px | **36px** (layar ponsel kecil) |
-| Batas teks | lihat storyboard-format.md | lebih ketat: headline ≤ 52, title ≤ 40, text item ≤ 90 |
+| Batas teks | lihat storyboard-format.md | lebih ketat: headline ≤ 52, title ≤ 40, text item ≤ 90 (4 item: ≤ 56) |
 
 Portrait: satu gagasan per scene, kalimat sangat pendek, angka besar, ajakan (simpan/ikuti/bagikan) di scene terakhir. Subtitle (bila disetujui user) sangat disarankan di portrait karena banyak ditonton tanpa suara — tawarkan, tetap tanyakan.
+Zona aman portrait dihitung untuk unggahan biasa. Untuk **iklan berbayar** panduan platform jauh lebih ketat (kira-kira y 288–1248): katakan ke user dan minta mereka cek pratinjau di pengelola iklan.
 
 ## Tentukan cakupan dulu
 | Permintaan | Lakukan |
@@ -138,7 +151,7 @@ Sebelum membuat storyboard final, tanyakan hal berikut dalam **satu pesan** (pak
 1. **Subtitle?** — *"Mau pakai subtitle (teks ucapan TTS tampil di bawah video)?"* Opsi: **Tidak (rekomendasi untuk video penjelasan bersih)** / **Ya, per kata** (besar, kata yang diucapkan disorot — gaya TikTok) / **Ya, per frasa** (kecil di bawah — gaya YouTube).
    - **Jangan pernah menyalakan subtitle/caption/transkrip di layar tanpa jawaban user.** `validate` menolak storyboard sampai `meta.captions` diisi `true`/`false` secara eksplisit (nilai awal proyek baru = `null`).
    - Bila "Ya": `meta.captions: true` + `meta.captionStyle: "word"|"phrase"` (bila kosong: portrait = per kata, landscape = per frasa) (layout otomatis menyisakan ruang bawah, lint ikut menjaga).
-2. **Efek suara?** (pop saat elemen muncul + whoosh pergantian scene, tepat di waktu visual) → `meta.sfx`. Default **tidak** bila tidak dijawab.
+2. **Efek suara?** (whoosh pergantian scene, pop hanya di momen penting seperti angka & ajakan, klik di `demo`; bervariasi, tepat di waktu visual) → `meta.sfx`. Default **tidak** bila tidak dijawab.
 3. **Musik latar?** → `meta.music` (otomatis menurun saat ada suara). Default tidak.
 4. **Ada titik waktu yang harus pas?** (durasi total/per scene/timestamp) → bagian *Kontrol waktu*.
 
@@ -167,11 +180,11 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 |---|---|
 | Edukasi/tutorial | `title` → `bullets` (agenda) → [`section` → `steps`/`split` → `stats`] ×bab → recap `bullets` → `outro` |
 | Promo produk/jasa | `title` (hook) → `bullets` (masalah) → `split` (produk: image) → `stats`/`bars` (bukti) → `compare` (vs alternatif) → `outro` (satu ajakan + kontak) |
-| Aplikasi/software | `title` → `steps` (cara pakai 1-2-3) → `split` code/image → `timeline` (roadmap) → `outro` |
+| Aplikasi/software | `kinetic`/`title` (masalah) → `demo` (cara pakai di layar asli) → `demo`/`split` (hasilnya) → `stats` (bukti) → `outro` |
 | Acara/pengumuman | `title` → `stats` (tanggal, lokasi, kuota) → `timeline` (rundown) → `bullets` (syarat) → `outro` (daftar) |
 | Company profile | `title` → `quote` (visi) → `stats` (angka perusahaan) → `timeline` (sejarah) → `bullets` (layanan) → `outro` |
 
-**Irama visual:** layar tidak boleh statis lama. Beri cue elemen baru minimal tiap ±4–6 dtk; `audio` memperingatkan bila ada jeda >9 dtk (`meta.maxStaticGap`).
+**Irama visual:** layar tidak boleh statis lama. Beri cue elemen baru minimal tiap ±3 dtk; `lint` memperingatkan (`still`) bila lebih lama (`meta.maxStaticGap`), dan (`read`) bila teks tampil kurang dari 0,5 dtk + 0,3 dtk per kata.
 
 ### Narasi (untuk telinga, bukan mata)
 - Kalimat pendek (≤ 22 kata), satu gagasan per kalimat. Tulis seperti bicara.
@@ -193,6 +206,7 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 | Angka kunci | `stats` (1–3), `bars` (2–6) | value pendek |
 | Dua pilihan/sebelum-sesudah | `compare` | 2–4 poin tiap sisi ≤ 60 kar. |
 | Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` |
+| Cara pakai aplikasi/website | `demo` | 1–5 aksi, 1–6 screenshot |
 | Kutipan/pernyataan kuat | `quote` | ≤ 140 kar. |
 | Hook / kalimat pukulan | `kinetic` (1–6 kalimat bergantian) | ≤ 40 kar. (portrait 32) per kalimat |
 
@@ -220,9 +234,9 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 ## Setelah build — yang harus Anda lakukan
 
 1. Baca output `audio`: tabel durasi + sumber timing. `boundaries` (edge) paling akurat; `anchored/estimated` (file sendiri/espeak) ±100–250 ms — cukup, tapi beri jarak antar cue ≥ 0,6 dtk.
-2. `lint` harus bersih (tanpa ✗). Jika ada ✗: ringkas teks / ganti kata panjang / kurangi item / pecah scene, **bukan** mengecilkan font, mengubah CSS, atau mematikan lint. ⚠ `dense`/`cramped` → periksa scene itu di stills; sebaiknya ringkas.
+2. `lint` harus bersih (tanpa ✗). Jika ada ✗: ringkas teks / ganti kata panjang / kurangi item / pecah scene, **bukan** mengecilkan font, mengubah CSS, atau mematikan lint. ⚠ `dense`/`cramped` → periksa scene itu di stills; sebaiknya ringkas. ⚠ `still` (layar diam) / `read` (kurang waktu baca) → perbaiki cue atau narasi, atau pertahankan dengan alasan yang Anda sebutkan ke user.
 3. `stills` → **Read** setiap `sheet_N.png`. Periksa dengan `reference/qa-checklist.md` (teks terpotong, kesalahan ketik, ikon tak relevan, ruang kosong janggal).
-4. `render`. Laporan `VERIFIKASI` harus **LOLOS**: resolusi, jumlah frame, durasi audio = video (< 1 frame), SYNC AUDIT (onset suara tiap scene vs jadwal animasi), loudness ≈ −16 LUFS.
+4. `render`. Laporan `VERIFIKASI` harus **LOLOS**: resolusi, jumlah frame, durasi audio = video (< 1 frame), frame pertama berisi, SYNC AUDIT (onset suara tiap scene vs jadwal animasi), loudness ≈ −16 LUFS.
 5. **Jujur soal yang belum diperiksa** (mis. "video belum saya tonton utuh; saya cek contact sheet + audit otomatis"). Laporkan ke user: path file, durasi, jumlah scene, suara/provider, hasil verifikasi (salin angkanya), dan apa pun yang kompromi. Jangan klaim "sinkron sempurna" tanpa laporan LOLOS.
 
 ## Troubleshooting singkat

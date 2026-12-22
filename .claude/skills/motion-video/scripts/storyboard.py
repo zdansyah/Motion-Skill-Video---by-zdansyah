@@ -2,18 +2,19 @@
 import json
 import os
 import re
+import subprocess
 
 CUE_RE = re.compile(r"\[\[([A-Za-z0-9_\-]+)\]\]")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = set(json.load(open(os.path.join(HERE, "..", "player", "icons.json"))).keys())
 
-LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro", "kinetic"]
+LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro", "kinetic", "demo"]
 TRANSITIONS = ("auto", "slide", "wipe", "zoom", "fade", "morph", "none")
 MORPH_FROM = ("title", "bullets", "steps", "stats", "split", "compare")  # layout yang punya kotak/ikon untuk disambung
 MORPH_TO = ("split", "title", "outro")  # layout yang punya panel/ikon besar sebagai tujuan
 
 # batas karakter supaya teks selalu muat di grid (lint browser tetap jadi hakim terakhir)
-HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44}
+HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44, "demo": 44}
 BY_N = {  # (title_max, text_max) berdasarkan jumlah item
     "steps": {2: (40, 120), 3: (30, 90), 4: (24, 60)},
     "timeline": {3: (30, 90), 4: (24, 60), 5: (18, 44)},
@@ -21,7 +22,9 @@ BY_N = {  # (title_max, text_max) berdasarkan jumlah item
 VALUE_MAX = {1: 10, 2: 7, 3: 6}
 # kata terpanjang yang muat utuh di judul kolom sempit (landscape); lebih panjang → kata terbelah dua baris
 WORD_MAX = {"steps": {4: 13}, "timeline": {4: 16, 5: 13}}
-COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "kinetic": (1, 6)}
+COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "kinetic": (1, 6), "demo": (1, 5)}
+DEV_RATIO = {"phone": 2.05, "browser": 9 / 16}  # tinggi/lebar layar demo; sama dengan runtime.js & theme.css
+TAP = 0.65  # detik dari kursor mulai bergerak (cue) sampai klik
 
 
 def shown_value(it, lang="id"):
@@ -33,6 +36,73 @@ def shown_value(it, lang="id"):
     if not str(lang).lower().startswith("en"):
         v = v.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
     return f"{it.get('prefix','')}{v}{it.get('suffix','')}"
+
+
+def image_size(path):
+    """(lebar, tinggi) piksel, atau None bila bukan gambar yang bisa dibaca."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path], capture_output=True, text=True)
+    m = re.match(r"(\d+)x(\d+)", r.stdout)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def check_demo(sc, project, P, CAPS, E, W):
+    """Layout `demo`: ikuti urutan aksi layar demi layar, pastikan tiap target benar-benar ada DAN terlihat saat ditekan."""
+    dev = sc.get("device", "phone")
+    if dev not in DEV_RATIO:
+        return E("device harus \"phone\" atau \"browser\"")
+    if dev == "browser" and not P and len(sc.get("headline", "")) > 36:
+        E(f"headline {len(sc['headline'])} karakter (maks 36 untuk demo browser landscape)")
+    if len(sc.get("url", "")) > (30 if P else 40):
+        E(f"url > {30 if P else 40} karakter")
+    screens, size = sc.get("screens") or [], []
+    if not 1 <= len(screens) <= 6:
+        return E("demo butuh `screens`: 1–6 screenshot asli [{\"src\":\"assets/layar.png\"}]")
+    for j, s in enumerate(screens):
+        f = os.path.join(project, s.get("src") or "-")
+        wh = image_size(f) if os.path.isfile(f) else None
+        if not wh:
+            return E(f"screens[{j + 1}].src tidak ditemukan / bukan gambar: {s.get('src')}")
+        if wh[1] / wh[0] < DEV_RATIO[dev] * 0.97:
+            W(f"screens[{j + 1}] {wh[0]}×{wh[1]} lebih pendek dari layar {dev} → ada ruang kosong di bawahnya (ideal tinggi ≥ {DEV_RATIO[dev]:.2f}× lebar)")
+        size.append(wh)
+    cur, top = 0, 0.0  # layar aktif & posisi gulir (px screenshot)
+    tmax = 34 if P else 40
+    for j, it in enumerate(sc.get("items", [])):
+        n, do = j + 1, it.get("do")
+        w, hh = size[cur]
+        view = w * DEV_RATIO[dev]
+        if len(it.get("text", "")) > tmax:
+            E(f"item {n}: text > {tmax} karakter")
+        if do not in ("tap", "zoom", "scroll", "show"):
+            E(f"item {n}: `do` harus tap | zoom | scroll | show")
+            continue
+        if do in ("tap", "zoom"):
+            t = it.get("target")
+            if not (isinstance(t, list) and len(t) == 4 and all(isinstance(x, (int, float)) for x in t) and t[2] > 0 and t[3] > 0):
+                E(f"item {n}: `target` harus [x, y, lebar, tinggi] dalam piksel screenshot {cur + 1} ({w}×{hh})")
+                continue
+            if t[0] < 0 or t[1] < 0 or t[0] + t[2] > w or t[1] + t[3] > hh:
+                E(f"item {n}: target {t} di luar screenshot {cur + 1} ({w}×{hh})")
+            elif not (top - 1 <= t[1] + t[3] / 2 <= top + view + 1):
+                E(f"item {n}: target di y={t[1]} tidak terlihat (layar menampilkan y {top:.0f}–{top + view:.0f}) — beri item `scroll` dulu, mis. \"to\": {max(0, int(t[1] - view / 2))}")
+            z = it.get("zoom")
+            if z is not None and not (isinstance(z, (int, float)) and 1 <= z <= 3):
+                E(f"item {n}: zoom harus 1–3")
+        if do == "scroll":
+            if not isinstance(it.get("to"), (int, float)) or not 0 <= it["to"] <= hh:
+                E(f"item {n}: scroll butuh `to` = posisi y (0–{hh}) yang jadi tepi atas layar")
+                continue
+            if hh <= view * 1.02:
+                W(f"item {n}: screenshot {cur + 1} tidak lebih tinggi dari layar — scroll tidak akan bergerak")
+            top = min(it["to"], max(0, hh - view))
+        go = it.get("go")
+        if do == "show" and go is None:
+            E(f"item {n}: show butuh `go` (nomor screens)")
+        if go is not None:
+            if do not in ("tap", "show") or not isinstance(go, int) or not 1 <= go <= len(size):
+                E(f"item {n}: go hanya untuk tap/show dan harus 1–{len(size)}")
+            else:
+                cur, top = go - 1, 0.0
 
 
 def load(project):
@@ -184,7 +254,7 @@ def validate(sb, project):
             errs.append(f"meta.palette.{name}: aksen {tp['accent']} nyaris tak terlihat di latar {tp['bg']}")
     if meta.get("accent") and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(meta["accent"])):
         errs.append("meta.accent harus hex solid #RRGGBB")
-    for k in ("sfx",):
+    for k in ("sfx", "camera"):
         if k in meta and not isinstance(meta[k], bool):
             errs.append(f"meta.{k} harus true/false")
     if meta.get("captionStyle") not in (None, "phrase", "word"):
@@ -268,8 +338,8 @@ def validate(sb, project):
                 hi = 4
             if P and lay == "split":
                 hi = 3
-            if P and CAPS and lay in ("bullets", "steps", "timeline"):
-                hi = 3  # portrait + subtitle: ruang vertikal tinggal ±1250px
+            if P and CAPS and lay in ("bullets", "steps", "timeline", "bars"):
+                hi = 5 if lay == "bars" else 3  # portrait + subtitle: ruang vertikal tinggal ±1100px
             if not (lo <= len(items) <= hi):
                 E(f"{lay} butuh {lo}–{hi} item (ada {len(items)})")
         n = len(items)
@@ -278,7 +348,7 @@ def validate(sb, project):
                 if it.get(key) and it[key] not in ICONS:
                     E(f"item {j+1}: icon '{it[key]}' tidak ada. Lihat player/icons.json")
             if lay in BY_N and (P or n in BY_N[lay]):
-                tm, xm = (34, 90) if P else BY_N[lay][n]
+                tm, xm = (34, 56 if n == 4 and lay == "steps" else 90) if P else BY_N[lay][n]
                 if len(it.get("title", "")) > tm:
                     E(f"item {j+1}: title {len(it['title'])} karakter (maks {tm} untuk {n} item)")
                 if len(it.get("text", "")) > xm:
@@ -294,8 +364,9 @@ def validate(sb, project):
                     E(f"item {j+1}: wajib ada title")
                 if len(it.get("title", "")) > 34:
                     E(f"item {j+1}: title > 34 karakter")
-                if len(it.get("text", "")) > 80:
-                    E(f"item {j+1}: text > 80 karakter")
+                bmax = 56 if P and n == 4 else 80
+                if len(it.get("text", "")) > bmax:
+                    E(f"item {j+1}: text > {bmax} karakter")
             if lay == "kinetic":
                 kmax = 32 if P else 40
                 if not it.get("text"):
@@ -324,6 +395,8 @@ def validate(sb, project):
                 E(f"item {j+1}: text terlalu panjang")
             if lay == "timeline" and len(it.get("label", "")) > 12:
                 E(f"item {j+1}: label > 12 karakter")
+        if lay == "demo":
+            check_demo(sc, project, P, CAPS, E, W)
         if lay == "compare":
             for side in ("left", "right"):
                 o = sc.get(side) or {}
@@ -332,8 +405,11 @@ def validate(sb, project):
                     E(f"{side}: butuh title + 2–{hi_pts} points")
                 if len(o.get("title", "")) > 28:
                     E(f"{side}.title > 28 karakter")
-                pmax = 44 if (P and CAPS) else 60
+                pmax = 36 if (P and CAPS) else 60
                 for p in o.get("points", []):
+                    p = p.get("text", "") if isinstance(p, dict) else str(p)
+                    if not p:
+                        E(f"{side}: point butuh text")
                     if len(p) > pmax:
                         E(f"{side}: point > {pmax} karakter: '{p[:30]}…'")
         if lay == "quote":
@@ -374,7 +450,7 @@ def validate(sb, project):
         for name in cues:
             if name not in used:
                 W(f"marker [[{name}]] di narasi tidak dipakai elemen mana pun")
-        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "kinetic"):
+        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "kinetic", "demo"):
             miss = [j + 1 for j, it in enumerate(items) if "cue" not in it and not (lay == "kinetic" and j == 0)]
             if miss:
                 W(f"item {miss} tanpa cue → waktunya ditebak rata. Tambahkan [[cue]] di narasi agar tepat dengan suara")

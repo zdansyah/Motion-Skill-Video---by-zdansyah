@@ -6,6 +6,7 @@ Cek:
   2. durasi audio == durasi video (selisih < 1 frame)
   3. SYNC AUDIT: onset & akhir suara tiap scene di voice.wav vs jadwal timeline (waktu yang dipakai animasi)
   4. hening di lead-in tiap scene (tidak ada suara bocor dari scene sebelumnya)
+  6. frame pertama tidak kosong (frame itu jadi thumbnail)
   5. loudness akhir (target ≈ -16 LUFS, true peak ≤ -1 dBTP)
 """
 import array
@@ -52,6 +53,11 @@ if video and os.path.exists(video):
     dv, da = float(v["duration"]), float(a["duration"])
     res(abs(dv - da) <= 1 / fps + 0.02, "durasi video = durasi audio", f"video {dv:.3f}s, audio {da:.3f}s, selisih {abs(dv-da)*1000:.0f} ms")
     res(abs(dv - total) <= 1 / fps + 0.02, "durasi = total timeline", f"{total:.3f}s")
+    # frame pertama: bagian piksel yang jelas berbeda dari warna latar (progress bar di tepi tidak dihitung)
+    g = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-frames:v", "1", "-vf", "crop=iw*0.9:ih*0.9,scale=160:-2,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    bg = max(set(g), key=g.count) if g else 0
+    fill = 100 * sum(abs(x - bg) > 40 for x in g) / max(1, len(g))
+    res(fill >= 0.8, "frame pertama berisi (thumbnail)", f"{fill:.1f}% layar terisi")
 else:
     print("  (video final tidak ditemukan — hanya audit audio)")
 

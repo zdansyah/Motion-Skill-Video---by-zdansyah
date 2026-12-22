@@ -34,7 +34,7 @@
       "subtitle": "Suara, animasi, dan layout yang selalu sinkron.",
       "subtitleCue": "sub",
       "icon": "video",
-      "narration": "Halo semuanya. Di video ini kita akan melihat bagaimana sebuah skrip biasa bisa berubah menjadi video landscape yang rapi. [[sub]] Lengkap dengan suara dan animasi yang selalu tepat."
+      "narration": "Halo semuanya. Beginilah [[sub]] skrip biasa berubah jadi video rapi bersuara."
     },
     {
       "id": "s02",
@@ -58,22 +58,26 @@
           "icon": "clock",
           "title": "Suara dan visual tidak sinkron",
           "text": "Animasi berjalan sendiri, tidak mengikuti ucapan.",
-          "cue": "a"
+          "cue": "a",
+          "textCue": "a2"
         },
         {
           "icon": "layers",
           "title": "Teks dan ikon bertumpuk",
           "text": "Tidak ada aturan layout yang dijaga.",
-          "cue": "b"
+          "cue": "b",
+          "textCue": "b2"
         },
         {
           "icon": "alert",
           "title": "Durasi meleset di akhir",
           "text": "Selisih kecil menumpuk sampai video selesai.",
-          "cue": "c"
+          "cue": "c",
+          "textCue": "c2"
         }
       ],
-      "narration": "Banyak video otomatis terasa tidak nyaman ditonton. [[a]] Pertama, suara dan visual tidak sinkron, sehingga animasi muncul terlalu cepat atau terlambat. [[b]] Kedua, teks dan ikon saling bertumpuk karena tidak ada aturan layout. [[c]] Dan ketiga, durasi meleset sedikit demi sedikit sampai video berakhir."
+      "narration": "Banyak video otomatis [[l]] terasa tidak nyaman ditonton. [[a]] Pertama, suara dan visual tidak sinkron, [[a2]] animasi muncul terlalu cepat atau terlambat. [[b]] Kedua, teks dan ikon saling bertumpuk, [[b2]] karena tidak ada aturan layout. [[c]] Dan ketiga, durasi meleset, [[c2]] sedikit demi sedikit sampai video berakhir.",
+      "ledeCue": "l"
     },
     {
       "id": "s04",
@@ -95,25 +99,29 @@
         {
           "title": "Tulis skrip",
           "text": "Tentukan tujuan dan audiens.",
-          "cue": "a"
+          "cue": "a",
+          "textCue": "a2"
         },
         {
           "title": "Buat suara",
           "text": "Durasi diukur dari audio.",
-          "cue": "b"
+          "cue": "b",
+          "textCue": "b2"
         },
         {
           "title": "Render",
           "text": "Frame demi frame, tanpa drift.",
-          "cue": "c"
+          "cue": "c",
+          "textCue": "c2"
         },
         {
           "title": "Verifikasi",
           "text": "Audit sinkron otomatis.",
-          "cue": "d"
+          "cue": "d",
+          "textCue": "d2"
         }
       ],
-      "narration": "Alurnya hanya empat langkah. [[a]] Satu, tulis skrip dan tentukan tujuan videonya. [[b]] Dua, buat suara untuk setiap scene, lalu ukur durasi aslinya. [[c]] Tiga, render dilakukan frame demi frame, bukan secara real time. [[d]] Empat, hasil akhir diperiksa otomatis sebelum Anda menontonnya."
+      "narration": "Alurnya hanya empat langkah. [[a]] Satu, tulis skrip, [[a2]] dan tentukan tujuan videonya. [[b]] Dua, buat suara untuk setiap scene, [[b2]] lalu ukur durasi aslinya. [[c]] Tiga, render dilakukan [[c2]] frame demi frame, bukan secara real time. [[d]] Empat, hasil akhir [[d2]] diperiksa otomatis sebelum Anda menontonnya."
     },
     {
       "id": "s06",
@@ -149,7 +157,7 @@
         ],
         "cue": "v"
       },
-      "narration": "[[v]] Rahasia sinkronisasinya adalah satu sumber waktu. [[a]] Suara dibuat lebih dulu. [[b]] Lalu durasi setiap scene diukur dari file audio itu sendiri. [[c]] Setelah itu, setiap animasi dipasang tepat pada kata yang diucapkan.",
+      "narration": "[[v]] Rahasia sinkronisasinya adalah satu sumber waktu. [[a]] Suara dibuat lebih dulu. [[b]] Lalu durasi diukur dari file audio. [[c]] Terakhir, animasi dipasang tepat pada katanya.",
       "transition": {
         "type": "morph",
         "from": 2
@@ -181,7 +189,7 @@
           "group": false
         }
       ],
-      "narration": "Hasilnya bisa diukur. [[a]] Setiap frame bersifat deterministik, jadi hasilnya selalu sama. [[b]] Video berjalan pada tiga puluh frame per detik. [[c]] Dan keluarannya landscape full HD, seribu delapan puluh piksel."
+      "narration": "Hasilnya bisa diukur. [[a]] Setiap frame deterministik, jadi hasilnya selalu sama. [[b]] Video berjalan pada tiga puluh frame per detik. [[c]] Dan keluarannya landscape full HD."
     },
     {
       "id": "s08",
@@ -191,22 +199,40 @@
       "left": {
         "title": "Manual",
         "points": [
-          "Atur timing satu per satu",
-          "Sering meleset dari suara",
-          "Revisi berarti ulang semua"
+          {
+            "text": "Atur timing satu per satu",
+            "cue": "l1"
+          },
+          {
+            "text": "Sering meleset dari suara",
+            "cue": "l2"
+          },
+          {
+            "text": "Revisi berarti ulang semua",
+            "cue": "l3"
+          }
         ],
         "cue": "l"
       },
       "right": {
         "title": "Berbasis skrip",
         "points": [
-          "Timing datang dari audio",
-          "Sinkron di setiap frame",
-          "Revisi cukup ubah teks"
+          {
+            "text": "Timing datang dari audio",
+            "cue": "r1"
+          },
+          {
+            "text": "Sinkron di setiap frame",
+            "cue": "r2"
+          },
+          {
+            "text": "Revisi cukup ubah teks",
+            "cue": "r3"
+          }
         ],
         "cue": "r"
       },
-      "narration": "Bandingkan dengan cara lama. [[l]] Secara manual, Anda mengatur timing satu per satu, hasilnya sering meleset dari suara, dan setiap revisi berarti mengulang banyak pekerjaan. [[r]] Dengan pendekatan berbasis skrip, timing datang dari audio, sinkron di setiap frame, dan revisi cukup dengan mengubah teks."
+      "narration": "Bandingkan dengan cara lama. [[l]] Secara manual, [[l1]] Anda mengatur timing satu per satu, [[l2]] hasilnya sering meleset dari suara, [[l3]] dan setiap revisi berarti mengulang pekerjaan. [[r]] Dengan pendekatan berbasis skrip, [[r1]] timing datang dari audio, [[r2]] sinkron di setiap frame, [[r3]] dan revisi cukup dengan mengubah teks."
     },
     {
       "id": "s08b",
@@ -239,7 +265,8 @@
           "label": "Tahap 2",
           "title": "Storyboard",
           "text": "Pecah jadi scene dan cue.",
-          "cue": "b"
+          "cue": "b",
+          "textCue": "b2"
         },
         {
           "label": "Tahap 3",
@@ -251,10 +278,11 @@
           "label": "Tahap 4",
           "title": "Publikasi",
           "text": "Unggah video yang lolos cek.",
-          "cue": "d"
+          "cue": "d",
+          "textCue": "d2"
         }
       ],
-      "narration": "Alur produksinya runtut. [[a]] Tahap pertama adalah naskah. [[b]] Lalu storyboard, tempat skrip dipecah menjadi scene dan penanda waktu. [[c]] Berikutnya render, yang berjalan otomatis. [[d]] Dan terakhir publikasi, setelah semua pemeriksaan lolos."
+      "narration": "Alur produksinya runtut. [[a]] Tahap pertama adalah naskah. [[b]] Lalu storyboard, [[b2]] tempat skrip dipecah menjadi scene dan penanda waktu. [[c]] Berikutnya render, yang berjalan otomatis. [[d]] Dan terakhir publikasi, [[d2]] setelah semua pemeriksaan lolos."
     },
     {
       "id": "s10",
@@ -279,7 +307,7 @@
           "cue": "c"
         }
       ],
-      "narration": "Soal waktu kerja, perbedaannya terasa. [[a]] Edit manual membutuhkan waktu paling lama. [[b]] Template biasa memangkas sebagian. [[c]] Sedangkan Motion Skill, hanya sekitar seperlima dari waktu edit manual."
+      "narration": "Soal waktu kerja, [[a]] edit manual membutuhkan waktu paling lama. [[b]] Template biasa memangkas sebagian. [[c]] Sedangkan Motion Skill, hanya sekitar seperlimanya."
     },
     {
       "id": "s11",
@@ -289,7 +317,7 @@
       "textCue": "t",
       "author": "Prinsip desain Motion Skill",
       "authorCue": "au",
-      "narration": "Pada akhirnya, prinsipnya sederhana. [[t]] Video yang baik terasa mudah ditonton, karena tidak ada satu pun elemen yang mengganggu. [[au]] Itulah pegangan kami."
+      "narration": "Prinsipnya sederhana. [[t]] Video yang baik terasa mudah ditonton, karena tidak ada yang mengganggu. [[au]] Itulah pegangan kami."
     },
     {
       "id": "s12",
@@ -322,7 +350,7 @@
         ],
         "cue": "v"
       },
-      "narration": "[[v]] Skrip Anda tetap sederhana. [[a]] Semuanya tersimpan dalam satu file storyboard. [[b]] Dan tanda cue di dalam narasi menentukan kapan setiap elemen muncul."
+      "narration": "[[v]] Skrip Anda tetap sederhana. [[a]] Semuanya tersimpan dalam satu file storyboard. [[b]] Dan tanda cue menentukan kapan elemen muncul."
     },
     {
       "id": "s13",
@@ -348,7 +376,7 @@
           "cue": "c"
         }
       ],
-      "narration": "Siap membuat videomu sendiri? [[a]] Tulis skripnya, [[b]] jalankan build, [[c]] lalu unggah hasilnya. Terima kasih sudah menonton."
+      "narration": "Siap membuat videomu sendiri? [[a]] Tulis skripnya, [[b]] jalankan build, [[c]] lalu unggah hasilnya. Sampai jumpa."
     }
   ]
 }

@@ -34,7 +34,7 @@ import brand as BR  # noqa: E402
 
 SKILL = os.path.dirname(HERE)
 SR = 48000
-TL_VERSION = 2  # naikkan bila isi timeline.json berubah → proyek lama otomatis dibangun ulang
+TL_VERSION = 3  # naikkan bila isi timeline.json berubah → proyek lama otomatis dibangun ulang
 
 
 def pacing(meta):
@@ -339,20 +339,40 @@ def transition(prev, S, meta):
     return {**tr, "dur": round(d, 3)}
 
 
+def word_times(text, k, end, tokens, words, sp, at0):
+    """Waktu tampil tiap kata `text` = saat kata yang SAMA diucapkan di tokens[k:end]. -> (waktu[], jumlah kata yang cocok)"""
+    at, last, hits = [], at0 - 0.07, 0
+    for w in str(text).replace("*", "").split():
+        hit = next((i for i in range(k, end) if TTS.norm(tokens[i]) == TTS.norm(w) and TTS.norm(w)), None)
+        if hit is not None:
+            last, k, hits = max(last, sp["lead"] + words[hit]["s"] - sp["cueLead"]), hit + 1, hits + 1
+        else:
+            last += 0.07
+        at.append(round(max(last, at0), 3))
+    return at, hits
+
+
+def demo_times(S, project):
+    """Ukuran screenshot + waktu klik tiap ketukan (dipakai gambar DAN bunyi klik)."""
+    for s in S["screens"]:
+        s["w"], s["h"] = SB.image_size(os.path.join(project, s["src"]))
+    its = S["items"]
+    for j, it in enumerate(its):
+        done = it["at"] + 0.6
+        if it["do"] == "tap":
+            it["clickAt"] = round(it["at"] + SB.TAP, 3)
+            done = it["clickAt"] + 0.45
+        nxt = its[j + 1]["at"] if j + 1 < len(its) else S["duration"] - 0.8
+        if nxt < done:
+            say(f"  ⚠ [{S['id']}] aksi demo {j + 1} terpotong {done - nxt:.1f}s oleh " + ("aksi berikutnya" if j + 1 < len(its) else "akhir scene") + " — beri jarak cue atau tambah narasi")
+
+
 def kinetic_times(S, sc, tokens, cues, words, sp):
-    """Tiap kata di layar muncul saat kata yang SAMA diucapkan (dicari mulai dari cue-nya sampai cue berikutnya)."""
     items = S.get("items") or []
     starts = [cues.get(it.get("cue"), 0) for it in sc.get("items", [])]
     for j, it in enumerate(items):
-        k, end = starts[j], (starts[j + 1] if j + 1 < len(starts) else len(tokens))
-        at, last = [], it["at"] - 0.07
-        for w in str(it.get("text", "")).replace("*", "").split():
-            hit = next((i for i in range(k, end) if TTS.norm(tokens[i]) == TTS.norm(w) and TTS.norm(w)), None)
-            if hit is not None:
-                last, k = max(last, sp["lead"] + words[hit]["s"] - sp["cueLead"]), hit + 1
-            else:
-                last += 0.07
-            at.append(round(max(last, it["at"]), 3))
+        end = starts[j + 1] if j + 1 < len(starts) else len(tokens)
+        at, _ = word_times(it.get("text", ""), starts[j], end, tokens, words, sp, it["at"])
         it["wordAt"] = at
         nxt = items[j + 1]["at"] if j + 1 < len(items) else S["duration"]
         if at and nxt - at[-1] < 0.6:
@@ -369,7 +389,6 @@ def cmd_audio(a):
     W_, H_ = (1080, 1920) if portrait else (1920, 1080)
     P = pacing(meta)
     src = source_hash(a.project, sb, a.provider or meta.get("tts", {}).get("provider", "edge"))  # sebelum meta diisi nilai bawaan
-    meta.setdefault("maxStaticGap", 5 if portrait else 9)
     cfg = dict(meta.get("tts", {}))
     cfg.setdefault("provider", "edge")
     if a.provider:
@@ -421,6 +440,12 @@ def cmd_audio(a):
                     S.setdefault(k, {})["at"] = round(sp["lead"] + adur * f, 3)
         if S["layout"] == "kinetic":
             kinetic_times(S, sc, tokens, cues, words, sp)
+        if S["layout"] == "demo":
+            demo_times(S, a.project)
+        if S["layout"] == "quote" and "textAt" in S:  # kutipan yang memang diucapkan → kata demi kata mengikuti suara
+            wt, hits = word_times(S["text"], cues[sc["textCue"]], len(tokens), tokens, words, sp, S["textAt"])
+            if hits >= 0.7 * len(wt):
+                S["textWordAt"] = wt
         S["transition"] = transition(out[-1] if out else None, S, meta)
         # pemeriksaan urutan & kedekatan dengan akhir scene
         ats = [(it.get("at"), j + 1) for j, it in enumerate(S.get("items") or []) if isinstance(it, dict)]
@@ -430,13 +455,6 @@ def cmd_audio(a):
         late = [x for x, _ in ats if x is not None and x > dur - 0.9]
         if late:
             print(f"  ⚠ [{sc['id']}] ada cue di {max(late):.2f}s, terlalu dekat akhir scene ({dur:.2f}s)", flush=True)
-        if tokens:  # layar statis terlalu lama = penonton bosan
-            ev = sorted([sp["lead"]] + [v for v in ctime.values()] + [sp["lead"] + adur])
-            gap = max((y - x for x, y in zip(ev, ev[1:])), default=0)
-            lim = float(meta.get("maxStaticGap", 9))
-            if gap > lim:
-                x = max(ev[i] for i in range(len(ev) - 1) if ev[i + 1] - ev[i] == gap)
-                print(f"  ⚠ [{sc['id']}] layar statis {gap:.1f}s (mulai {x:.1f}s) — tambah [[cue]] elemen baru atau pecah scene", flush=True)
         out.append(S)
 
         # audio scene final: lead (hening) + suara + tail, panjang PERSIS = dur
@@ -472,8 +490,8 @@ def cmd_audio(a):
     sfx_path = None
     if meta.get("sfx"):
         sfx_path = os.path.join(b, "sfx.wav")
-        n_ev = SFX.build(sfx_path, total, out, P["cueLead"])
-        say(f"sfx: {n_ev} efek (pop saat elemen muncul, whoosh saat ganti scene) tepat di waktu visual")
+        n_ev = SFX.build(sfx_path, total, out)
+        say(f"sfx: {n_ev} efek (whoosh transisi, pop momen penting, klik demo) tepat di waktu visual")
     if not meta.get("music") and not sfx_path:
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     else:
@@ -495,7 +513,7 @@ def cmd_audio(a):
         cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
     sh(cmd)
 
-    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration")}
+    tl = {"meta": {k: meta.get(k) for k in ("title", "lang", "theme", "accent", "palette", "logo", "brand", "captions", "font", "targetDuration", "camera", "maxStaticGap")}
           | {"captionStyle": meta.get("captionStyle") or ("word" if portrait else "phrase"), "motion": meta.get("motion") or "dynamic"},
           "source": {"hash": src, "override": a.provider, "metaProvider": meta.get("tts", {}).get("provider"), "provider": cfg["provider"]},
           "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),

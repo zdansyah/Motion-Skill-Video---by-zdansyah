@@ -42,7 +42,7 @@
       "subtitle": "Tiga kebiasaan kecil, tagihan lebih ringan.",
       "subtitleCue": "sub",
       "icon": "zap",
-      "narration": "[[sub]] Tiga kebiasaan kecil ini bisa membuatnya turun, mulai hari ini.",
+      "narration": "Tiga kebiasaan kecil ini [[sub]] bisa membuatnya turun, mulai hari ini.",
       "transition": {
         "type": "zoom"
       }
@@ -97,7 +97,7 @@
           "cue": "c"
         }
       ],
-      "narration": "Mau tahu alat paling boros? [[a]] Catat angka meteran pagi dan malam. [[b]] Hitung selisihnya untuk tahu pemakaian harian. [[c]] Lalu bandingkan antar hari."
+      "narration": "Mau tahu alat paling boros? [[a]] Catat angka meteran pagi dan malam. [[b]] Hitung selisihnya untuk tahu pemakaian harian. [[c]] Lalu bandingkan antar hari, dan cari yang boros."
     },
     {
       "id": "p04",
@@ -128,20 +128,32 @@
       "left": {
         "title": "Kebiasaan lama",
         "points": [
-          "Lampu menyala semua",
-          "Charger terus tercolok"
+          {
+            "text": "Lampu menyala semua",
+            "cue": "l1"
+          },
+          {
+            "text": "Charger terus tercolok",
+            "cue": "l2"
+          }
         ],
         "cue": "l"
       },
       "right": {
         "title": "Kebiasaan baru",
         "points": [
-          "LED seperlunya",
-          "Cabut setelah penuh"
+          {
+            "text": "LED seperlunya",
+            "cue": "r1"
+          },
+          {
+            "text": "Cabut setelah penuh",
+            "cue": "r2"
+          }
         ],
         "cue": "r"
       },
-      "narration": "Bandingkan kebiasaannya. [[l]] Dulu, lampu menyala semua dan charger terus tercolok. [[r]] Sekarang, lampu seperlunya dan charger dicabut setelah penuh."
+      "narration": "Bandingkan kebiasaannya. [[l]] Dulu, [[l1]] lampu menyala semua [[l2]] dan charger terus tercolok. [[r]] Sekarang, [[r1]] lampu seperlunya [[r2]] dan charger dicabut setelah penuh."
     },
     {
       "id": "p06",

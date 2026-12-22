@@ -1,0 +1,158 @@
+{
+  "meta": {
+    "title": "Catat Penjualan Tiga Ketukan",
+    "lang": "id-ID",
+    "format": "portrait",
+    "theme": "light",
+    "accent": "#0F7A4B",
+    "brand": "Kas Warung",
+    "fps": 30,
+    "captions": true,
+    "captionStyle": "word",
+    "sfx": true,
+    "tts": {
+      "provider": "edge",
+      "voice": "id-ID-GadisNeural",
+      "rate": "+5%"
+    }
+  },
+  "scenes": [
+    {
+      "id": "a00",
+      "layout": "kinetic",
+      "narration": "Masih catat jualan, [[b]] di buku? Capek, kan?",
+      "items": [
+        {
+          "text": "Masih catat *jualan*"
+        },
+        {
+          "text": "di *buku?*",
+          "cue": "b",
+          "icon": "book"
+        }
+      ]
+    },
+    {
+      "id": "a01",
+      "layout": "demo",
+      "chapter": "Cara pakai",
+      "device": "phone",
+      "headline": "Catat jualan, *langsung*",
+      "narration": "Coba begini. [[a]] Tekan catat penjualan. [[z]] Isi barang dan uangnya, [[b]] lalu tekan simpan. [[c]] Selesai, saldo kas langsung bertambah.",
+      "screens": [
+        {
+          "src": "assets/beranda.png"
+        },
+        {
+          "src": "assets/catat.png"
+        },
+        {
+          "src": "assets/selesai.png"
+        }
+      ],
+      "items": [
+        {
+          "do": "tap",
+          "target": [
+            40,
+            324,
+            700,
+            126
+          ],
+          "go": 2,
+          "text": "Catat penjualan",
+          "cue": "a"
+        },
+        {
+          "do": "zoom",
+          "target": [
+            40,
+            290,
+            700,
+            390
+          ],
+          "zoom": 1.1,
+          "text": "Isi barang & uang",
+          "cue": "z"
+        },
+        {
+          "do": "tap",
+          "target": [
+            40,
+            1294,
+            700,
+            126
+          ],
+          "go": 3,
+          "text": "Tekan simpan",
+          "cue": "b"
+        },
+        {
+          "do": "zoom",
+          "target": [
+            120,
+            480,
+            540,
+            170
+          ],
+          "zoom": 1.1,
+          "text": "Saldo bertambah",
+          "cue": "c"
+        }
+      ]
+    },
+    {
+      "id": "a02",
+      "layout": "demo",
+      "chapter": "Laporan",
+      "device": "browser",
+      "url": "kaswarung.contoh",
+      "headline": "Laporan *siap unduh*",
+      "narration": "Mau lihat laporan? [[a]] Buka komputer, grafiknya jadi. [[b]] Tekan unduh laporan, beres.",
+      "screens": [
+        {
+          "src": "assets/web.png"
+        }
+      ],
+      "items": [
+        {
+          "do": "zoom",
+          "target": [
+            410,
+            170,
+            1460,
+            400
+          ],
+          "text": "Grafik otomatis",
+          "cue": "a",
+          "zoom": 1.25
+        },
+        {
+          "do": "tap",
+          "target": [
+            1584,
+            48,
+            288,
+            83
+          ],
+          "text": "Unduh laporan",
+          "cue": "b"
+        }
+      ]
+    },
+    {
+      "id": "a03",
+      "layout": "outro",
+      "title": "Kas rapi, *tanpa buku*",
+      "icon": "check",
+      "narration": "Kas rapi, tanpa buku. [[a]] Coba gratis hari ini.",
+      "items": [
+        {
+          "icon": "download",
+          "text": "Coba gratis",
+          "cue": "a"
+        }
+      ]
+    }
+  ]
+}

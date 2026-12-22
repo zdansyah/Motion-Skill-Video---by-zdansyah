@@ -3,7 +3,7 @@
 Tujuan: **simple, clean, rapi, bersih — tetap eye-catching.** Kesan "mahal" datang dari disiplin, bukan dekorasi.
 
 ## Portrait 1080×1920 (TikTok/Reels/Shorts)
-- Zona aman: samping **72**, atas **200**, bawah **260** (470 bila subtitle) — area di luar itu tertutup UI platform. Label bab di y=120, progress bar di tepi atas.
+- Zona aman: kiri **72**, kanan **152**, atas **224**, bawah **420** (subtitle berhenti di y=1500; konten di atasnya) — area di luar itu tertutup UI platform (nama akun, caption, tombol suka/komentar). Label bab di y=136, progress bar di tepi atas.
 - Satu kolom; headline + konten **dikelompokkan di tengah vertikal**; kartu langkah berbaris (angka kiri), timeline vertikal, `compare` bertumpuk, panel visual di bawah teks.
 - Skala teks portrait: **36 · 40 · 42 · 48 · 80 · 104** (angka stat 132–200); minimum 36px.
 - Prinsip flat, satu aksen, kosakata gerak tetap sama dengan landscape.
@@ -47,7 +47,8 @@ Karena tidak ada dekorasi, kualitas ditentukan oleh: (1) ukuran yang berani (jud
 | `growx` | garis timeline, batang | 0.6–1.1s |
 | count-up | angka stat & bar | 1.1–1.3s |
 | transisi scene | `slide`/`zoom` 0.6s · `wipe`/`morph` 0.7s · `fade` 0.5s, berpusat di batas scene | otomatis memendek bila hening antar scene sempit |
-| kamera | skala 0.965 ↔ 1 sepanjang scene, tepi kiri tetap | bergantian maju/mundur; tidak pernah > 1 |
+| demo | kursor 0.6s → klik 0.65s setelah cue → layar baru membuka dari titik klik 0.4s; zoom 0.55s, gulir 0.8s | setiap gerak punya penyebab di layar |
+| kamera | mati secara bawaan (`camera: true`: skala 0.965 ↔ 1) | zoom tanpa tujuan = kesan buatan mesin |
 | fokus | item aktif: garis aksen + latar tint; item lewat: redup 45% | 0.35s |
 
 Judul scene baru sudah terbawa masuk bersama transisi → tidak ada layar kosong di antara scene. Latar tetap satu warna solid. Tidak ada goyang, blur masuk, atau efek *pencar*.

@@ -14,7 +14,7 @@
 - [ ] Subtitle sudah **ditanyakan** (tidak / per kata / per frasa); `meta.captions` & `captionStyle` sesuai jawaban (bukan tebakan).
 - [ ] Efek suara & musik sesuai jawaban user.
 - [ ] Harga/tanggal/syarat/nama/angka cocok dengan bahan user (tidak ada yang dikarang). Logo/nama bukan milik pihak lain.
-- [ ] Tidak ada layar statis > 9 dtk (peringatan `audio` nol).
+- [ ] Peringatan `still` (layar diam > 3 dtk) dan `read` (kurang waktu baca) dari `lint` = nol, atau dipertahankan dengan alasan.
 
 ## A2. Bila user menetapkan waktu
 - [ ] `plan` tidak menampilkan TERLALU PANJANG; jumlah `targetDuration` = target video.
@@ -33,6 +33,8 @@
 - [ ] Layout berikutnya tidak identik >2 kali berturut-turut.
 - [ ] Kontras: teks muted masih terbaca (tema terang: periksa khusus).
 
+- [ ] Frame pertama layak jadi thumbnail: hook/judul terbaca, bukan layar kosong.
+- [ ] `demo`: screenshot asli milik user; di tiap still titik ketuk berada di tombol yang benar; tidak ada data pribadi (nama, nomor, saldo asli) yang ikut terlihat.
 - [ ] Gerak: transisi `auto` dipakai kecuali ada alasan; morph ≤ 2; `kinetic` tidak dipakai untuk penjelasan. (Di stills, item yang redup itu wajar: yang menyala = sedang dibahas.)
 
 ## C. Setelah `render` (laporan `VERIFIKASI`)

@@ -30,22 +30,27 @@ const KF = {
   right: [{ opacity: 0, transform: 'translateX(64px)' }, { opacity: 1, transform: 'translateX(0)' }],
   growx: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
   word:  [{ transform: 'translateY(115%)' }, { transform: 'translateY(0)' }],
+  settle: [{ transform: 'scale(1.05)' }, { transform: 'scale(1)' }],
 };
 const EASE = {
   growy: 'cubic-bezier(.3,.7,.2,1)',
   rise: 'cubic-bezier(.2,.8,.2,1)', fade: 'ease-out', pop: 'cubic-bezier(.34,1.45,.64,1)',
   left: 'cubic-bezier(.2,.8,.2,1)', right: 'cubic-bezier(.2,.8,.2,1)',
-  growx: 'cubic-bezier(.3,.7,.2,1)', word: 'cubic-bezier(.2,.9,.2,1)',
+  growx: 'cubic-bezier(.3,.7,.2,1)', word: 'cubic-bezier(.2,.9,.2,1)', settle: 'cubic-bezier(.16,1,.3,1)',
 };
 
 function R(S, el, kind, at, dur = 0.6) {
   const a = el.animate(KF[kind], { duration: dur * 1000, delay: at * 1000, fill: 'both', easing: EASE[kind] });
   a.pause();
-  S.anims.push(a);
+  S.anims.push(a); busy(S, at, dur);
+  if (kind !== 'settle' && kind !== 'growx' && kind !== 'growy') el._at = at;   // saat elemen mulai terlihat → dipakai lint waktu baca
   S.lastEnd = Math.max(S.lastEnd, at + dur);
   return a;
 }
+/* catatan "ada yang bergerak" [mulai, selesai] → lint mencari bagian layar yang diam terlalu lama */
+const busy = (S, at, dur) => S.busy.push([at, at + dur]);
 function tick(S, at, dur, fn) {
+  busy(S, at, dur);
   S.ticks.push(local => fn(easeOut(clamp((local - at) / dur))));
   S.lastEnd = Math.max(S.lastEnd, at + dur);
 }
@@ -66,10 +71,12 @@ function words(S, el, text, at, step = 0.07, when = null, dur = 0.7) {   // when
     });
   }
 }
-/* waktu bawaan elemen kepala (judul/eyebrow). Bila scene masuk lewat transisi, judul sudah ikut terbawa → tidak ada layar kosong. */
-const H = (S, at) => (S.pre ? -2 : S.tr.type === 'wipe' ? Math.max(0, at - 0.15) : at);
-const HW = (S, at) => (S.pre ? -0.15 : H(S, at));   // judul per kata: tetap terlihat bergerak saat transisi
+/* waktu bawaan elemen kepala (judul/eyebrow). Scene PERTAMA: sudah tampil di frame 0 (frame itu = thumbnail). Bila scene masuk lewat transisi, judul sudah ikut terbawa → tidak ada layar kosong. */
+const H = (S, at) => (S.pre || S.first ? -2 : S.tr.type === 'wipe' ? Math.max(0, at - 0.15) : at);
+const HW = (S, at) => (S.first ? -2 : S.pre ? -0.15 : H(S, at));   // judul per kata: tetap terlihat bergerak saat transisi
 const item = (S, el, at) => { S.items.push({ el, at }); return el; };
+/* penjelasan item menyusul judulnya saat diucapkan (`textCue`); tempatnya sudah disediakan sejak awal → tidak ada yang bergeser */
+const late = (S, c, it) => { const x = c.querySelector('.cx, .lab'), at = A(it.textAt, it.labelAt); if (x && typeof at === 'number') R(S, x, 'rise', at, 0.55); };
 const A = (v, dflt) => (typeof v === 'number' ? v : dflt);
 const fmtNum = (v, dec, group = true) => new Intl.NumberFormat(M.lang || 'id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: group }).format(v);
 
@@ -130,7 +137,7 @@ L.bullets = (S, d, root) => {
   const st = h('div', 'stack');
   (d.items || []).forEach(it => {
     const c = h('div', 'card surface blk', `<div class="badge">${icon(it.icon || 'check')}</div><div class="tx"><div class="ct t">${esc(it.title)}</div>${it.text ? `<div class="cx t">${esc(it.text)}</div>` : ''}</div>`);
-    st.appendChild(c); R(S, item(S, c, A(it.at, 1)), 'right', A(it.at, 1), 0.65);
+    st.appendChild(c); R(S, item(S, c, A(it.at, 1)), 'right', A(it.at, 1), 0.65); late(S, c, it);
   });
   w.append(left, st); root.appendChild(w);
 };
@@ -142,7 +149,7 @@ L.steps = (S, d, root) => {
   (d.items || []).forEach((it, i) => {
     const c = h('div', 'step surface blk', `<div class="no t">${i + 1}</div><div class="ct t">${esc(it.title)}</div>${it.text ? `<div class="cx t">${esc(it.text)}</div>` : ''}`);
     if (i > 0) c.appendChild(h('div', 'join', icon('arrow')));
-    g.appendChild(c); R(S, item(S, c, A(it.at, 1)), 'rise', A(it.at, 1), 0.65);
+    g.appendChild(c); R(S, item(S, c, A(it.at, 1)), 'rise', A(it.at, 1), 0.65); late(S, c, it);
   });
   body.appendChild(g); page.appendChild(body); root.appendChild(page);
 };
@@ -156,7 +163,7 @@ L.stats = (S, d, root) => {
     const v = h('div', 'val t hl', ''); const pre = it.prefix || '', suf = it.suffix || '';
     const c = h('div', 'tile surface blk'); c.append(v, h('div', 'lab t', esc(it.label)));
     g.appendChild(c); const at = A(it.at, 1);
-    R(S, item(S, c, at), 'rise', at, 0.6);
+    R(S, item(S, c, at), 'rise', at, 0.6); late(S, c, it);
     const grp = it.group !== false;
     v.textContent = pre + fmtNum(0, dec, grp) + suf;
     tick(S, at + 0.1, 1.3, p => { v.textContent = pre + fmtNum(it.value * p, dec, grp) + suf; });
@@ -205,7 +212,10 @@ L.compare = (S, d, root) => {
   const body = h('div', 'body'); const g = h('div', 'cmp');
   const side = (o, cls, ico) => {
     const c = h('div', 'col surface blk ' + cls, `<div class="tt t">${esc(o.title)}</div>`);
-    (o.points || []).forEach(p => c.appendChild(h('div', 'pt t', icon(ico) + `<span>${esc(p)}</span>`)));
+    (o.points || []).forEach(p => {
+      const e = h('div', 'pt t', icon(ico) + `<span>${esc(p.text || p)}</span>`); c.appendChild(e);
+      if (typeof p.at === 'number') R(S, e, 'left', p.at, 0.5);
+    });
     return c;
   };
   const a = side(d.left || {}, 'a', 'x'), b = side(d.right || {}, 'b', 'check');
@@ -219,7 +229,7 @@ L.compare = (S, d, root) => {
 
 L.quote = (S, d, root) => {
   const w = h('div', 'l-quote');
-  const m = h('div', 'mark', '<svg viewBox="0 0 124 92" width="124" height="92"><path fill="currentColor" d="M8 92V58C8 27 24 8 50 2l5 13C39 22 32 34 31 47h21v45zM70 92V58c0-31 16-50 42-56l5 13c-16 7-23 19-24 32h21v45z"/></svg>'); const q = h('div', 'q t blk'); words(S, q, d.text, A(d.textAt, HW(S, 0.3)), 0.05);
+  const m = h('div', 'mark', '<svg viewBox="0 0 124 92" width="124" height="92"><path fill="currentColor" d="M8 92V58C8 27 24 8 50 2l5 13C39 22 32 34 31 47h21v45zM70 92V58c0-31 16-50 42-56l5 13c-16 7-23 19-24 32h21v45z"/></svg>'); const q = h('div', 'q t blk'); words(S, q, d.text, S.first ? -2 : A(d.textAt, HW(S, 0.3)), 0.05, S.first ? null : d.textWordAt);
   w.append(m, q);
   if (d.author) { const b = h('div', 'by t', esc(d.author)); w.appendChild(b); R(S, b, 'rise', A(d.authorAt, 1.5), 0.6); }
   root.appendChild(w); R(S, m, 'pop', H(S, 0.1), 0.6);
@@ -242,7 +252,7 @@ L.timeline = (S, d, root) => {
     const at = A(it.at, 1); item(S, c, at);
     R(S, when, 'fade', at, 0.5); R(S, node, 'pop', at, 0.5); R(S, seg, 'growx', at, 0.6);
     R(S, c.querySelector('.ct'), 'rise', at + 0.1, 0.6);
-    if (it.text) R(S, c.querySelector('.cx'), 'rise', at + 0.2, 0.6);
+    if (it.text) R(S, c.querySelector('.cx'), 'rise', A(it.textAt, at + 0.2), 0.6);
   });
   body.appendChild(g); page.appendChild(body); root.appendChild(page);
 };
@@ -259,7 +269,7 @@ function timelineV(S, d, root) {
     if (it.text) c.appendChild(h('div', 'cx t', esc(it.text)));
     row.append(rail, c); g.appendChild(row);
     const at = A(it.at, 1); item(S, row, at);
-    R(S, node, 'pop', at, 0.5); R(S, c, 'rise', at + 0.05, 0.6);
+    R(S, node, 'pop', at, 0.5); R(S, c, 'rise', at + 0.05, 0.6); late(S, c, it);
     if (seg) { const nx = A(items[i + 1].at, at + 1); R(S, seg, 'growy', Math.max(at + 0.3, nx - 0.5), 0.5); }
   });
   body.appendChild(g); page.appendChild(body); root.appendChild(page);
@@ -287,16 +297,100 @@ L.bars = (S, d, root) => {
 L.kinetic = (S, d, root) => {
   const w = h('div', 'l-kinetic'), items = d.items || []; S.settles = [];
   items.forEach((it, i) => {
-    const at = A(it.at, 0.2), end = i < items.length - 1 ? A(items[i + 1].at, at + 1.5) : Infinity;
+    const hook = S.first && i === 0;   // hook: kalimat pertama utuh sejak frame 0, kata kuncinya menyala saat diucapkan
+    const at = hook ? -1 : A(it.at, 0.2), end = i < items.length - 1 ? A(items[i + 1].at, at + 1.5) : Infinity;
     const b = h('div', 'beat blk'), x = h('div', 'kt t');
     if (it.icon) { const ic = h('div', 'kic', icon(it.icon)); b.appendChild(ic); R(S, ic, 'pop', at, 0.5); }
-    words(S, x, it.text, at, 0.07, it.wordAt, 0.45); b.appendChild(x); w.appendChild(b);
+    words(S, x, it.text, at, hook ? 0 : 0.07, hook ? null : it.wordAt, 0.45); b.appendChild(x); w.appendChild(b); b._at = Math.max(0, at); b._end = end;
+    if (hook) {
+      x.style.transformOrigin = '0 50%'; R(S, x, 'settle', 0, 0.5);
+      [...x.querySelectorAll('.wi')].forEach((e, k) => {
+        if (!e.matches('.hl')) return;
+        const on = it.wordAt ? it.wordAt[k] : 0.3; busy(S, on, 0.2);
+        S.ticks.push(local => { const q = (ramp(local, on, 0.18) * 100).toFixed(1) + '%'; e.style.backgroundColor = `color-mix(in srgb, var(--accent) ${q}, transparent)`; e.style.color = `color-mix(in srgb, var(--on-accent,#fff) ${q}, var(--accent))`; });
+      });
+    }
     // kalimat lama selesai pergi SEBELUM kalimat baru masuk → tidak pernah bertumpuk
     S.ticks.push(local => { const out = clamp((local - (end - 0.16)) / 0.15); b.style.opacity = local < at - 0.001 ? 0 : 1 - out; b.style.transform = out > 0 ? `translateY(${(-36 * out).toFixed(1)}px)` : 'none'; });
     const full = Math.max(at, ...(it.wordAt || [at + 0.5])) + 0.5;
     S.settles.push(Math.max(at + 0.05, Math.min(full, end - 0.2, S.dur - 0.45)));
   });
   root.appendChild(w);
+};
+
+/* ---------- demo aplikasi ----------
+   Layar = screenshot asli user. Semua posisi dinormalkan ke LEBAR screenshot (1 = lebar layar), jadi tidak tergantung ukuran bingkai.
+   Tiap kunjungan layar = satu `layer` dengan rangkaian gerak kamera sendiri; klik membuka layer berikutnya dari titik yang diklik. */
+const DEV_RATIO = { phone: 2.05, browser: 9 / 16 };   // tinggi/lebar layar; sama dengan storyboard.py & theme.css
+const mixv = (a, b, p) => Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * p]));
+/* rangkaian gerak: tiap segmen berangkat dari posisi saat itu, sehingga boleh memotong segmen sebelumnya tanpa meloncat */
+function path0(init) {
+  const segs = [], at = t => { let v = init; for (const g of segs) if (t >= g.t) v = mixv(g.a, g.b, easeIO(clamp((t - g.t) / g.d))); return v; };
+  return { at, to: (t, d, b) => segs.push({ a: at(t), t, d, b }) };
+}
+const CURSOR = '<svg viewBox="0 0 24 24" width="72" height="72"><path d="M3 2l7.2 18.4 2.7-7.5 7.5-2.7z" fill="#fff" stroke="#0B1020" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+L.demo = (S, d, root) => {
+  const br = d.device === 'browser', ratio = DEV_RATIO[br ? 'browser' : 'phone'], items = d.items || [], scr = d.screens;
+  const w = h('div', 'l-demo ' + (br ? 'browser' : 'phone')), left = h('div', 'dl'); head(S, d, left);
+  const pts = h('div', 'pts');
+  items.filter(it => it.text).forEach((it, i) => { const e = h('div', 'pt t', `<b>${i + 1}</b><span>${esc(it.text)}</span>`); pts.appendChild(e); R(S, item(S, e, it.at), 'left', it.at, 0.5); });
+  if (pts.children.length) left.appendChild(pts);
+  const dv = h('div', 'dv blk'), fr = h('div', 'frame'), screen = h('div', 'screen');
+  if (br) fr.appendChild(h('div', 'urlbar', '<i></i><i></i><i></i>' + (d.url ? `<span class="url t">${esc(d.url)}</span>` : '')));
+  fr.appendChild(screen); dv.appendChild(fr); w.append(left, dv); root.appendChild(w);
+  R(S, dv, 'pop', A(d.at, H(S, 0.35)), 0.8);
+
+  const visits = [], open = (n, t, from) => {
+    const el = h('div', 'layer'), pl = h('div', 'plane'), im = h('img', 'shot'); im.src = asset(scr[n].src); pl.appendChild(im); el.appendChild(pl); screen.appendChild(el);
+    const v = { el, pl, t, from, H: scr[n].h / scr[n].w, W: scr[n].w, y: 0, cam: path0({ x: 0, y: 0, z: 1 }) }; visits.push(v); return v;
+  };
+  // bidang pandang yang memusatkan target, tanpa pernah melewati tepi screenshot
+  const view = (v, g, z) => ({ z, x: clamp(g.x + g.w / 2 - 0.5 / z, 0, 1 - 1 / z), y: clamp(g.y + g.h / 2 - ratio / 2 / z, 0, Math.max(0, v.H - ratio / z)) });
+  let V = open(0, -9, null); const taps = []; S.settles = [];
+  items.forEach((it, i) => {
+    const v = V, at = it.at, r = it.target && it.target.map(n => n / v.W), g = r && { x: r[0], y: r[1], w: r[2], h: r[3] };
+    let end = at + 0.6;
+    if (it.do === 'tap') {
+      const c = it.clickAt, z = it.zoom || clamp(0.9 / g.w, 1, br ? 1.6 : 1.4), hit = h('div', 'hit');
+      Object.assign(hit.style, { left: g.x * 100 + '%', top: g.y / v.H * 100 + '%', width: g.w * 100 + '%', height: g.h / v.H * 100 + '%' }); v.pl.appendChild(hit);
+      v.cam.to(at, 0.55, view(v, g, z));
+      taps.push({ at, c, v, g, hit, go: it.go }); end = c;
+      const next = items[i + 1];
+      if (it.go) V = open(it.go - 1, c, taps[taps.length - 1]);
+      else if (!next || next.at > c + 0.9) { v.cam.to(c + 0.45, 0.5, { x: 0, y: v.y, z: 1 }); busy(S, c, 0.95); }
+      busy(S, at, c - at + 0.45); S.lastEnd = Math.max(S.lastEnd, c + 0.95);
+    } else if (it.do === 'zoom') { v.cam.to(at, 0.6, view(v, g, it.zoom || clamp(0.86 / g.w, 1.2, 2.5))); busy(S, at, 0.6); }
+    else if (it.do === 'scroll') { v.y = Math.min(it.to / v.W, Math.max(0, v.H - ratio)); v.cam.to(at, 0.8, { x: 0, y: v.y, z: 1 }); busy(S, at, 0.8); end = at + 0.85; }
+    else if (it.do === 'show') { V = open(it.go - 1, at, null); busy(S, at, 0.4); }
+    S.settles.push(end); S.lastEnd = Math.max(S.lastEnd, end);
+  });
+  S.settles.push(S.lastEnd + 0.05); S.settles = S.settles.map(t => clamp(t, 0.6, S.dur - 0.45)).filter((t, i, a) => !i || t - a[i - 1] > 0.3);
+
+  const cur = h('div', 'cur' + (br ? '' : ' dot'), br ? CURSOR : ''); if (taps.length) screen.appendChild(cur);
+  // posisi kursor di layar: berangkat dari posisi terakhir, menuju target yang ikut bergerak bersama kamera
+  // tombol lebar ditekan agak ke kanan supaya tulisannya tidak tertutup
+  const tgt = (k, t) => { const c = k.v.cam.at(k.go ? Math.min(t, k.c) : t), fx = br ? 0.72 : k.g.w > 0.4 ? 0.84 : 0.5; return { x: (k.g.x + k.g.w * fx - c.x) * c.z, y: (k.g.y + k.g.h * (br ? 0.6 : 0.5) - c.y) * c.z }; };
+  const cursor = t => { let p = { x: 0.8, y: ratio * 1.12 }; for (const k of taps) if (t >= k.at) p = mixv(k.p0, tgt(k, t), easeIO(clamp((t - k.at) / 0.6))); return p; };
+  taps.forEach(k => { k.p0 = { x: 0.8, y: ratio * 1.12 }; }); taps.forEach((k, i) => { if (i) { const all = taps.splice(i); k.p0 = cursor(k.at); taps.push(...all); } });
+  S.ticks.push(local => {
+    const px = screen.clientWidth;
+    for (const v of visits) {
+      const on = local >= v.t; v.el.style.display = on ? 'block' : 'none'; if (!on) continue;
+      const c = v.cam.at(local); v.pl.style.transform = `translate(${(-c.x * c.z * px).toFixed(2)}px,${(-c.y * c.z * px).toFixed(2)}px) scale(${c.z.toFixed(5)})`;
+      const p = clamp((local - v.t) / 0.4);
+      if (v.from && p < 1) { const o = tgt(v.from, v.t), R_ = Math.hypot(Math.max(o.x, 1 - o.x), Math.max(o.y, ratio - o.y)) * easeIO(p); v.el.style.clipPath = `circle(${(R_ * px).toFixed(1)}px at ${(o.x * px).toFixed(1)}px ${(o.y * px).toFixed(1)}px)`; }
+      else v.el.style.clipPath = 'none';
+      v.el.style.opacity = v.from || v.t < 0 ? 1 : ramp(local, v.t, 0.3);
+    }
+    if (!taps.length) return;
+    const p = cursor(local); let s = 1;
+    for (const k of taps) {
+      s -= 0.2 * (ramp(local, k.c - 0.12, 0.12) - ramp(local, k.c, 0.16));
+      k.hit.style.opacity = (0.22 * ramp(local, k.at + 0.4, 0.2) + 0.2 * ramp(local, k.c - 0.06, 0.06)) * (1 - ramp(local, k.c + 0.12, 0.25));
+    }
+    cur.style.transform = `translate(${(p.x * px).toFixed(2)}px,${(p.y * px).toFixed(2)}px) scale(${s.toFixed(4)})`;
+    cur.style.opacity = Math.max(...taps.map(k => ramp(local, k.at, 0.15) * (1 - ramp(local, k.c + 0.5, 0.3))));   // kursor hanya ada saat bekerja
+  });
 };
 
 /* ========================= BUILD ========================= */
@@ -318,9 +412,10 @@ function setupCaptions() {
     const ws = sc.words || []; let cur = [];
     // teks kinetik yang sudah memuat semua kata ucapan tidak perlu diulang di subtitle
     const nw = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    if (sc.layout === 'kinetic') { const on = new Set((sc.items || []).flatMap(i => i.text.replace(/\*/g, '').split(/\s+/)).map(nw)); if (ws.every(w => on.has(nw(w.w)))) continue; }
+    const on = new Set(sc.layout === 'kinetic' ? (sc.items || []).flatMap(i => i.text.replace(/\*/g, '').split(/\s+/)).map(nw) : []);
     const flush = () => {
       if (!cur.length) return;
+      if (cur.every(w => on.has(nw(w.w)))) { cur = []; return; }
       capChunks.push({ text: cur.map(x => x.w).join(' '), ws: WORD ? cur.map(x => ({ w: x.w, s: sc.start + x.s })) : null, s: sc.start + cur[0].s, e: sc.start + cur[cur.length - 1].e + 0.25 });
       cur = [];
     };
@@ -337,11 +432,11 @@ function setupCaptions() {
 
 function buildScene(sc, index) {
   const tr = sc.transition || { type: 'none', dur: 0 }, live = M.motion !== 'calm';
-  const S = { d: sc, index, start: sc.start, dur: sc.duration, anims: [], ticks: [], items: [], lastEnd: 0, tr, pre: ['slide', 'zoom', 'fade', 'morph'].includes(tr.type) };
+  const S = { d: sc, index, first: index === 0, start: sc.start, dur: sc.duration, anims: [], ticks: [], items: [], busy: [], lastEnd: 0, tr, pre: ['slide', 'zoom', 'fade', 'morph'].includes(tr.type) };
   S.el = h('section', 'scene'); S.el.dataset.layout = sc.layout; S.el.dataset.id = sc.id;
   const fn = L[sc.layout]; if (!fn) throw new Error('layout tidak dikenal: ' + sc.layout);
   fn(S, sc, S.el); stage.appendChild(S.el);
-  S.cam = live && sc.camera !== false;
+  S.cam = live && (sc.camera ?? M.camera) === true;   // bawaan MATI: zoom pelan tanpa tujuan tidak menambah arti
   S.focus = live && sc.focus !== false && S.items.length > 1;
   return S;
 }
@@ -470,7 +565,7 @@ window.settleTimes = () => scenes.flatMap(S => settles(S).map((t, i, a) => ({ id
    Tidak pernah memperkecil di bawah batas baca; bila fit2 masih meluap, lint gagal → kurangi teks. */
 function safeRect() {
   const cs = getComputedStyle(stage), px = v => parseFloat(cs.getPropertyValue(v));
-  return { l: px('--pad-x'), r: TL.width - px('--pad-x'), t: px('--pad-top') - 32, b: TL.height - px('--pad-bot') + 16 };
+  return { l: px('--pad-x'), r: TL.width - px('--pad-r'), t: px('--pad-top') - 32, b: TL.height - px('--pad-bot') + 16 };
 }
 /* kata yang terbelah ke dua baris (mis. "Pengembanga|n") — tanda kolom terlalu sempit untuk kata itu */
 function brokenWords(root) {
@@ -492,7 +587,7 @@ function brokenWords(root) {
 }
 /* teks kinetik: pakai ukuran TERBESAR yang muat (maks 3 baris landscape / 4 portrait, kata utuh) */
 function fitKinetic(S) {
-  const sizes = PORTRAIT ? [184, 160, 136, 116, 104, 92] : [216, 184, 152, 128, 112], maxL = PORTRAIT ? 4 : 3;
+  const sizes = PORTRAIT ? [184, 160, 136, 116, 104, 92, 84] : [216, 184, 152, 128, 112], maxL = PORTRAIT ? 4 : 3;
   [...S.el.querySelectorAll('.beat')].forEach((b, i) => {
     const x = b.querySelector('.kt'); seek(S.start + S.settles[i]);
     for (const fs of sizes) {
@@ -502,15 +597,16 @@ function fitKinetic(S) {
     }
   });
 }
+const maxLines = hd => (PORTRAIT ? (hd.matches('.xl') ? 4 : 3) : hd.closest('.l-demo') ? 4 : hd.matches('.xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2);
 function sceneOverflows(S) { return settles(S).some(t => overflowsAt(S, t)); }
 function overflowsAt(S, at) {
   seek(S.start + at);
   const SAFE = safeRect(), bad = r => r.width > 0 && (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2);
-  for (const e of S.el.querySelectorAll('.blk, .t')) if (bad(e.getBoundingClientRect())) return true;
+  for (const e of S.el.querySelectorAll('.blk, .t')) if (!(e._at > at) && bad(e.getBoundingClientRect())) return true;   // yang belum muncul masih di posisi awal animasinya
   if (brokenWords(S.el).length) return true;
   for (const hd of S.el.querySelectorAll('.hd')) {
     const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
-    if (lines > (PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2))) return true;
+    if (lines > maxLines(hd)) return true;
   }
   return false;
 }
@@ -556,7 +652,7 @@ window.lint = () => {
     }
     return items;
   }
-  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
+  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img:not(.shot), .panel, .dv, .badge, .art, .core, .sat, .pill')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
   const blocks = root => [...root.querySelectorAll('.blk')].filter(visible);
   const chromeEls_ = () => visible(chromeEls.wrap) ? [chromeEls.chap, chromeEls.wrap.querySelector('.brand')].filter(Boolean) : [];
 
@@ -614,7 +710,7 @@ window.lint = () => {
     }
     for (const hd of S.el.querySelectorAll('.hd')) {
       const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
-      const max = PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2);
+      const max = maxLines(hd);
       if (lines > max) add('error', 'headline', `headline ${lines} baris (maks ${max}): ${lb(hd)}`);
     }
     // ritme: jarak antar saudara sama, sejajar, tinggi kartu sama
@@ -677,7 +773,29 @@ window.lint = () => {
         if (t2[i].o !== t2[j].o && ov(t2[i].r, t2[j].r, 2)) add('error', 'motion-overlap', `teks ${lb(t2[i].o)} melintasi ${lb(t2[j].o)} saat animasi (${t.toFixed(2)}s)`);
     }
 
-    /* ---------- 3. subtitle ---------- */
+    /* ---------- 3. mutu tontonan (⚠ = pertanyaan, bukan larangan) ---------- */
+    const until = S.dur - (scenes[S.index + 1] ? scenes[S.index + 1].tr.dur / 2 : 0.4);
+    for (const o of [...S.el.querySelectorAll('.t')].filter(e => isLeafText(e) && !e.matches('.url'))) {
+      const beat = o.closest('.beat'), w = o.textContent.trim().split(/\s+/).length, need = 0.5 + 0.3 * w; let from = 0;
+      for (let x = o; x && x !== S.el; x = x.parentElement) if (x._at > from) from = x._at;
+      const wi = [...o.querySelectorAll('.wi')].map(e => e._at); if (wi.length && !beat) from = Math.max(from, Math.min(...wi));
+      const have = Math.min(until, beat ? beat._end - 0.16 : until) - from;
+      if (have < need - 0.05) add('warn', 'read', `${lb(o)} hanya tampil ${have.toFixed(1)}s, perlu ±${need.toFixed(1)}s untuk dibaca — munculkan lebih awal atau persingkat`);
+    }
+    const lim = M.maxStaticGap || 3, ev = [...S.busy].filter(b => b[1] > 0).sort((a, b) => a[0] - b[0]);
+    let mark = S.tr.dur / 2; const gaps = [];
+    for (const [a, b] of [...ev, [until, until]]) {
+      if (a - mark > lim) gaps.push(`${mark.toFixed(1)}–${a.toFixed(1)}s`);
+      mark = Math.max(mark, b);
+    }
+    if (gaps.length) add('warn', 'still', `tidak ada hal baru di layar selama > ${lim} dtk: ${gaps.join(', ')}`);
+    if (S.first) {
+      seek(0);
+      const big = texts([S.el]).filter(x => parseFloat(getComputedStyle(x.o).fontSize) >= 48 && x.r.width > 20);
+      if (!big.length) add('error', 'first-frame', 'frame pertama kosong (jadi thumbnail!) — scene pertama harus langsung menampilkan judul: hapus headlineCue/titleCue');
+    }
+
+    /* ---------- 4. subtitle ---------- */
     if (capEl) for (const c of capChunks.filter(c => c.s >= S.start && c.s < S.start + S.dur)) {
       seek((c.s + c.e) / 2);
       const cr = capEl.getBoundingClientRect(), lh = parseFloat(getComputedStyle(capEl).lineHeight);
@@ -701,7 +819,7 @@ window.lint = () => {
   stage.style.width = TL.width + 'px'; stage.style.height = TL.height + 'px';
   if (PORTRAIT) stage.classList.add('portrait');
   if (M.theme === 'light') stage.classList.add('light');
-  if (M.captions) stage.classList.add('caps');
+  if (M.captions) stage.classList.add('caps', ...(M.captionStyle === 'word' ? ['capword'] : []));
   // palet dari proyek user (build.py brand) — satu tema untuk seluruh video
   const pal = M.palette && M.palette[M.theme];
   if (pal) for (const k of ['bg', 'surface', 'surface2', 'line', 'text', 'muted', 'accent']) if (pal[k]) stage.style.setProperty('--' + k, pal[k]);

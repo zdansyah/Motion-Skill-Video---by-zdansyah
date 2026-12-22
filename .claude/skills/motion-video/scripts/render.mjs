@@ -69,6 +69,7 @@ try {
     const issues = await page.evaluate('window.lint()');
     const errs = issues.filter(i => i.level !== 'warn'), warns = issues.filter(i => i.level === 'warn');
     for (const i of warns) console.log(`  ⚠ [${i.scene}] ${i.kind}: ${i.msg}`);
+    if (warns.some(i => i.kind === 'still')) console.log('    ↳ still: beri [[cue]] di sela itu — `textCue` (penjelasan menyusul judul kartu), poin compare ber-`cue`, item baru — atau persingkat narasi / pecah scene');
     for (const i of errs) console.log(`  ✗ [${i.scene}] ${i.kind}: ${i.msg}`);
     if (!errs.length) console.log(`lint OK — ${TL.scenes.length} scene: tidak ada teks bertumpuk/terpotong, jarak & perataan konsisten, aman sepanjang animasi` + (warns.length ? ` (${warns.length} peringatan)` : ''));
     else { console.log(`lint: ${errs.length} masalah — perbaiki storyboard lalu ulangi.`); process.exitCode = 1; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""stress.py <outdir> — uji ketahanan layout (self-test skill).
+"""stress.py <outdir> [portrait|landscape] — uji ketahanan layout (self-test skill).
 
 Membuat 6 proyek (landscape/portrait × tanpa subtitle / per frasa / per kata) berisi SEMUA layout dengan
 SEMUA jumlah item dan teks TEPAT di batas maksimum validate, plus kasus ekstrem
@@ -59,8 +59,8 @@ def scenes_for(fmt, caps=False):
     for n in range(2, nmax):
         cues = [chr(97 + i) for i in range(n)]
         add("bullets", cues, headline=fill(hd("bullets"), n, hl=True), lede=fill(110 if P else 130, n),
-            items=[{"icon": "check", "title": fill(34, i), "text": fill(80, i + 5), "cue": c} for i, c in enumerate(cues)])
-        tm, xm = (34, 90) if P else SB.BY_N["steps"][n]
+            items=[{"icon": "check", "title": fill(34, i), "text": fill(56 if P and n == 4 else 80, i + 5), "cue": c} for i, c in enumerate(cues)])
+        tm, xm = (34, 56 if n == 4 else 90) if P else SB.BY_N["steps"][n]
         wm = SB.WORD_MAX["steps"].get(n, 99) if not P else 99
         add("steps", cues, headline=fill(hd("steps"), n, hl=True),
             items=[{"title": fill(tm, i, maxw=wm), "text": fill(xm, i + 3), "cue": c} for i, c in enumerate(cues)])
@@ -81,14 +81,14 @@ def scenes_for(fmt, caps=False):
                 v = v * 10 + 9
             items.append({"value": v, "prefix": pre, "label": fill(40, i), "cue": c})
         add("stats", cues, headline=fill(hd("stats"), n, hl=True), items=items)
-    for n in (2, 6):
+    for n in (2, 5 if P and caps else 6):
         cues = [chr(97 + i) for i in range(n)]
         add("bars", cues, headline=fill(hd("bars"), n, hl=True),
             items=[{"label": fill(20, i), "value": 100 - i * 9, "suffix": "%", "cue": c} for i, c in enumerate(cues)])
     pts = 3 if P else 4
     add("compare", ["l", "r"], headline=fill(hd("compare"), 1, hl=True),
-        left={"title": fill(28, 1), "points": [fill(44 if P and caps else 60, i) for i in range(pts)], "cue": "l"},
-        right={"title": fill(28, 2), "points": [fill(44 if P and caps else 60, i + 4) for i in range(pts)], "cue": "r"})
+        left={"title": fill(28, 1), "points": [fill(36 if P and caps else 60, i) for i in range(pts)], "cue": "l"},
+        right={"title": fill(28, 2), "points": [fill(36 if P and caps else 60, i + 4) for i in range(pts)], "cue": "r"})
     nsp = 3 if P else 4
     cues = [chr(97 + i) for i in range(nsp)]
     add("split", cues + ["v"], headline=fill(hd("split"), 2, hl=True), lede=fill(110 if P else 130, 3),
@@ -114,6 +114,14 @@ def scenes_for(fmt, caps=False):
     add("split", ["v"], transition={"type": "morph", "from": 1}, headline="Tujuan *ikon*", visual={"type": "icon", "icon": "zap", "icons": ["clock"], "cue": "v"})
     add("split", ["v"], transition="morph", headline="Tujuan *HP*", visual={"type": "phone", "src": "assets/screen.png", "cue": "v"})
     add("title", ["s"], transition="morph", title="Tujuan *judul*", subtitle="Selesai", subtitleCue="s", icon="users")
+    # demo aplikasi: teks maksimum, semua aksi, kedua perangkat
+    dm = lambda n, m: [fill(m, i) for i in range(n)]
+    tx = dm(5, 34 if P else 40)
+    add("demo", list("abcde"), headline=fill(44, 2, hl=True), device="phone", screens=[{"src": "assets/screen.png"}, {"src": "assets/long.png"}],
+        items=[{"do": "zoom", "target": [100, 300, 500, 300], "text": tx[0], "cue": "a"}, {"do": "tap", "target": [60, 2000, 960, 140], "go": 2, "text": tx[1], "cue": "b"},
+               {"do": "scroll", "to": 1500, "text": tx[2], "cue": "c"}, {"do": "tap", "target": [900, 1600, 120, 120], "text": tx[3], "cue": "d"}, {"do": "show", "go": 1, "cue": "e"}])
+    add("demo", list("abc"), headline=fill(44 if P else 36, 5, hl=True), eyebrow=fill(20), device="browser", url="contoh.co.id/pengaturan/bayar1", screens=[{"src": "assets/web.png"}, {"src": "assets/web.png"}],
+        items=[{"do": "tap", "target": [1500, 40, 300, 90], "go": 2, "text": tx[0], "cue": "a"}, {"do": "zoom", "target": [200, 400, 600, 300], "text": tx[1], "cue": "b"}, {"do": "tap", "target": [0, 900, 200, 100], "text": tx[2], "cue": "c"}])
     # semua jenis transisi eksplisit
     for ty in ("slide", "wipe", "zoom", "fade", "none"):
         add("stats", ["a", "b"], transition=ty, headline=f"Transisi *{ty}*", items=[{"value": 10, "label": "Satu", "cue": "a"}, {"value": 20, "label": "Dua", "cue": "b"}])
@@ -131,7 +139,7 @@ def run(job):
     shutil.rmtree(p, ignore_errors=True)
     os.makedirs(os.path.join(p, "assets"))
     shutil.copy(os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg"), os.path.join(p, "assets", "logo.svg"))
-    for size, name in (("1600x1200", "test.jpg"), ("1080x2280", "screen.png")):
+    for size, name in (("1600x1200", "test.jpg"), ("1080x2280", "screen.png"), ("1080x4200", "long.png"), ("1920x1080", "web.png")):
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}", "-frames:v", "1", os.path.join(p, "assets", name)], check=True)
     sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": bool(caps), "theme": "dark", "logo": "assets/logo.svg",
                    "fps": 30, "tts": {"provider": "mock"}, **({"captionStyle": caps} if caps else {})}, "scenes": scenes_for(fmt, bool(caps))}
@@ -140,7 +148,7 @@ def run(job):
     for cmd in ("validate", "audio", "lint"):
         r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
         tail = (r.stdout + r.stderr).strip().splitlines()
-        issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
+        issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠")) and not any(k in ln for k in ("] read:", "] still:"))]  # suara mock + teks maksimum: waktu baca tidak bermakna
         if r.returncode or (cmd == "lint" and issues):
             log += [f"\n[{fmt} {caps or 'tanpa subtitle'}] {cmd}:"] + (issues or tail[-8:])
         if r.returncode:
@@ -150,7 +158,7 @@ def run(job):
 
 def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "stress")
-    jobs = [(out, f, c) for f in ("landscape", "portrait") for c in (None, "phrase", "word")]
+    jobs = [(out, f, c) for f in ("landscape", "portrait") if f in (sys.argv[2:] or [f]) for c in (None, "phrase", "word")]
     with ThreadPoolExecutor(max(1, min(3, (os.cpu_count() or 2) - 1))) as ex:
         results = list(ex.map(run, jobs))
     for x in results:

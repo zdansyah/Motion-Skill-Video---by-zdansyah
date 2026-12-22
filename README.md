@@ -28,7 +28,9 @@ Contoh portrait (TikTok/Reels, 12 scene): [`examples/demo-portrait`](.claude/ski
 
 ## Gerak
 - **Transisi** antar scene otomatis: `wipe` untuk bab baru, `zoom` untuk penekanan, `slide` untuk lanjutan, plus `morph` (item tumbuh jadi scene berikutnya).
-- **Fokus**: kartu yang sedang dibahas menyala, yang lain meredup. **Kamera** bergerak pelan sepanjang scene.
+- **Fokus**: kartu yang sedang dibahas menyala, yang lain meredup.
+- **Demo aplikasi** (`demo`): kursor/ketukan di atas screenshot asli, zoom ke tombol, klik membuka layar berikutnya. Contoh: [`examples/demo-app`](.claude/skills/motion-video/examples/demo-app/storyboard.json).
+- **Frame pertama langsung berisi** (jadi thumbnail), dan konten portrait menjauh dari area tombol TikTok/Reels/Shorts.
 - **Teks kinetik** (`kinetic`): kalimat besar yang muncul kata demi kata mengikuti suara, untuk hook.
 - **Subtitle per kata** ala TikTok atau per frasa.
 - Mau tenang? `"motion": "calm"`.
@@ -37,7 +39,7 @@ Contoh portrait (TikTok/Reels, 12 scene): [`examples/demo-portrait`](.claude/ski
 - Font Inter **dibundel** (`player/fonts/`) → wrap & jarak huruf identik di semua komputer.
 - Hanya layout pustaka (grid/flex), tracking ≥ −2%, `text-wrap:balance`, jarak kelipatan 8.
 - **Auto-fit**: scene yang terlalu padat dirapatkan bertahap, tidak pernah di bawah ukuran minimum.
-- `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan.
+- `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan, frame pertama kosong. Ia juga memperingatkan layar yang diam > 3 detik dan teks yang terlalu singkat untuk dibaca.
 - Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × tanpa subtitle/per frasa/per kata).
 
 ## Warna & tema ikut proyek Anda

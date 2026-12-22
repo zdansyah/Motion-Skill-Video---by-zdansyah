@@ -22,10 +22,11 @@
 | `fps` | `30` | 24 / 25 / 30 / 60 |
 | `captions` | **wajib `true`/`false`** | Subtitle ucapan di bawah video. **Tanyakan user dulu**; `null`/kosong ditolak `validate`. `true` otomatis menyisakan ruang bawah |
 | `captionStyle` | portrait `word`, landscape `phrase` | `word` = beberapa kata besar, kata yang diucapkan disorot (gaya TikTok); `phrase` = satu frasa di kotak bawah |
-| `motion` | `dynamic` | `calm` = tanpa kamera & fokus, transisi `fade` |
+| `motion` | `dynamic` | `calm` = tanpa fokus, transisi `fade` |
+| `camera` | `false` | `true` = zoom pelan 3,5% di semua scene. Hanya bila user memintanya |
 | `transition` | `auto` | Transisi bawaan: `auto`/`slide`/`wipe`/`zoom`/`fade`/`none` |
-| `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
-| `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
+| `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara tepat di waktu visual: whoosh menurut jenis transisi, pop di momen penting, klik di `demo`; 3 variasi bergiliran (tanyakan user) |
+| `maxStaticGap` | `3` | `lint` memperingatkan (`still`) bila layar tanpa hal baru > N detik |
 | `font` | Inter (dibundel) | Diisi `brand` dari font proyek user: `{"family":"Poppins","files":{"500":"assets/fonts/…woff2","700":"…"}}` |
 | `tts` | lihat bawah | Provider & suara |
 | `pronounce` | `{}` | Kamus pelafalan: `{"AI":"a i","SQL":"es kiu el"}` (hanya untuk suara, teks layar tetap) |
@@ -51,7 +52,8 @@
 | `chapter` | label kecil kiri-atas (tidak tampil di title/section/outro) |
 | `targetDuration` | Durasi scene **exact** (detik, dibulatkan ke frame). Suara dipercepat bila perlu, atau diberi hening bila kependekan. Tidak boleh bersama `hold` |
 | `transition` | Transisi **masuk** ke scene ini (menimpa `meta.transition`). Morph: `{"type":"morph","from":2}` — sumber: scene `title/bullets/steps/stats/split/compare`; tujuan: `split/title/outro`. Tanpa `from` = item terakhir |
-| `focus`, `camera` | `false` mematikan sorot item / gerak kamera di scene ini |
+| `focus` | `false` mematikan sorot item di scene ini |
+| `camera` | `true` menyalakan zoom pelan di scene ini (bawaan mati) |
 | `chrome` | `false` untuk menyembunyikan label & logo scene itu |
 | `pacing` | override `lead/tail/cueLead` untuk scene ini |
 | `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |
@@ -61,7 +63,9 @@ Kunci berakhiran `Cue` (mis. `subtitleCue`) atau objek berisi `"cue":"x"` mengik
 ## Layout
 Batas karakter di-*enforce* `validate`; lint browser memverifikasi hasil akhirnya. Angka di bawah = **landscape**.
 
-**Portrait** (`meta.format: "portrait"`) memakai semua layout yang sama dalam satu kolom, dengan batas lebih ketat: headline ≤ 52, title (title/outro) ≤ 40, subtitle ≤ 90, lede ≤ 110, `steps`/`timeline` title ≤ 34 & text ≤ 90, `timeline` 3–4 item (vertikal), `split` ≤ 3 poin, `compare` 2–3 poin/sisi, `quote` ≤ 110, `stats` nilai ≤ 8 karakter. Teks minimum 36px dan zona aman atas 200/bawah 260 dijaga `lint`.
+**Portrait** (`meta.format: "portrait"`) memakai semua layout yang sama dalam satu kolom, dengan batas lebih ketat: headline ≤ 52, title (title/outro) ≤ 40, subtitle ≤ 90, lede ≤ 110, `steps`/`timeline` title ≤ 34 & text ≤ 90 (`bullets`/`steps` 4 item: text ≤ 56), `timeline` 3–4 item (vertikal), `split` ≤ 3 poin, `compare` 2–3 poin/sisi, `quote` ≤ 110, `stats` nilai ≤ 8 karakter. Teks minimum 36px dan zona aman (kiri 72, kanan 152, atas 224, bawah 420) dijaga `lint`.
+
+**Penjelasan menyusul judul:** item `bullets`/`steps`/`timeline`/`stats` boleh punya `textCue`; judul muncul di `cue`, penjelasannya di `textCue`. Tempatnya sudah disediakan, jadi tidak ada yang bergeser.
 
 ### `title` / `outro`
 `title` (≤ 44, `*sorot*`), `subtitle` (≤ 110, `subtitleCue`), `eyebrow`, `icon` (ikon pada kartu orbit).
@@ -88,7 +92,7 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 `headline`, `suffix`/`prefix`, `max`, `items:[{label(≤20), value, cue}]`.
 
 ### `compare` — dua kolom
-`headline`, `left:{title(≤28), points[2–4 ≤60; portrait+subtitle ≤44], cue}`, `right:{…}`. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
+`headline`, `left:{title(≤28), points[2–4 ≤60; portrait+subtitle ≤36], cue}`, `right:{…}`. Tiap poin boleh teks biasa atau `{"text":"…","cue":"x"}` agar muncul satu per satu. Kiri bertanda ✗ (lama/masalah), kanan ✓ + sorot aksen (pilihan yang direkomendasikan).
 
 ### `split` — teks kiri, visual kanan
 `headline` (≤ 44), `lede`, `items:[{icon, text(≤70), cue}]` (0–4), dan `visual`:
@@ -98,7 +102,7 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 - `{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — screenshot aplikasi dalam bingkai HP (screenshot tegak, ±9:19). `badge` ≤ 22 kar., muncul di dalam panel.
 
 ### `quote`
-`text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
+`text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`). Bila kutipan itu juga diucapkan, tiap kata muncul saat diucapkan.
 
 ### `kinetic` — teks besar mengikuti ucapan (hook, pernyataan kunci)
 `items:[{text(≤40, portrait ≤32, `*sorot*`), icon?, cue}]` (1–6 kalimat, tampil bergantian memenuhi layar). Item pertama boleh tanpa cue (tampil langsung).
@@ -109,10 +113,29 @@ Tulis `text` dengan kata yang **sama** seperti di narasi → tiap kata muncul te
 ```
 Bila subtitle aktif dan semua kata narasi sudah ada di layar, subtitle scene itu disembunyikan (tidak dobel).
 
+### `demo` — cara pakai aplikasi/website di atas screenshot asli
+`headline` (≤ 44; browser landscape ≤ 36), `device`: `"phone"` (bawaan) | `"browser"` (+ `url` ≤ 40, portrait ≤ 30), `screens:[{src}]` (1–6 screenshot), `items` = 1–5 aksi berurutan:
+
+| `do` | Isi | Yang terjadi |
+|---|---|---|
+| `tap` | `target:[x,y,lebar,tinggi]`, `go`?, `zoom`? | kursor (browser) / titik ketuk (HP) menuju target, menekan; `go: 2` membuka screenshot ke-2 dari titik klik |
+| `zoom` | `target`, `zoom`? (1–3) | mendekat ke bagian yang dibahas |
+| `scroll` | `to` | menggulir sampai y=`to` menjadi tepi atas layar (screenshot panjang) |
+| `show` | `go` | berganti layar tanpa klik (mis. hasil selesai dimuat) |
+
+Semua koordinat = **piksel screenshot yang sedang tampil**. Tiap aksi: `cue` + `text` opsional (label langkah, ≤ 40, portrait ≤ 34). `validate` menolak target di luar gambar atau yang belum tergulir ke layar. Screenshot HP ideal ≥ 2,05× lebarnya, browser 16:9.
+```json
+{"id":"cara","layout":"demo","device":"phone","headline":"Catat jualan, *langsung*",
+ "narration":"[[a]] Tekan catat penjualan. [[b]] Lalu simpan.",
+ "screens":[{"src":"assets/beranda.png"},{"src":"assets/catat.png"}],
+ "items":[{"do":"tap","target":[40,324,700,126],"go":2,"text":"Catat penjualan","cue":"a"},
+          {"do":"tap","target":[40,1294,700,126],"text":"Simpan","cue":"b"}]}
+```
+
 ## Contoh lengkap
-`examples/demo/storyboard.json` (14 scene, semua layout, morph) · `examples/demo-portrait/storyboard.json` (hook kinetik, subtitle per kata).
+`examples/demo/storyboard.json` (14 scene, semua layout, morph) · `examples/demo-portrait/storyboard.json` (hook kinetik, subtitle per kata) · `examples/demo-app/storyboard.json` (demo aplikasi HP & browser; aplikasinya fiktif).
 
 ## Batas tambahan agar teks tidak terbelah / bertumpuk
 - Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").
-- Portrait + subtitle: `bullets`/`steps`/`timeline` maks. 3 item.
+- Portrait + subtitle: `bullets`/`steps`/`timeline` maks. 3 item, `bars` maks. 5.
 - Angka `stats` dihitung seperti tampil di layar (dengan titik ribuan): `1250000` + `Rp` = `Rp1.250.000` (11 kar.).
