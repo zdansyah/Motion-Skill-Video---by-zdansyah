@@ -45,6 +45,37 @@ function R(S, el, kind, at, dur = 0.6) {
   S.lastEnd = Math.max(S.lastEnd, at + dur);
   return a;
 }
+/* ikon garis yang menggambar dirinya sendiri (tiap goresan berurutan) */
+function drawIcon(S, box, at, dur = 0.8) { drawStrokes(S, box.querySelector('svg.ico'), at, dur); }
+function drawStrokes(S, svg, at, dur) {
+  const all = [...svg.querySelectorAll('path,circle,rect,line,polyline,polygon,ellipse')], step = dur / Math.max(1, all.length);
+  all.forEach((e, i) => {
+    const t = at + i * step, filled = getAttrFill(e), hasStroke = strokeOf(e);
+    if (!hasStroke) { R(S, e, 'fade', at + dur * 0.8 + i * 0.03, 0.4); return; }
+    e.setAttribute('pathLength', '1'); e.style.strokeDasharray = '1.02 1.02';
+    const a = e.animate([{ strokeDashoffset: 1.02, opacity: 0, fillOpacity: 0 }, { opacity: 1, fillOpacity: 0, offset: 0.08 }, { fillOpacity: filled ? 0 : 1, offset: 0.7 }, { strokeDashoffset: 0, opacity: 1, fillOpacity: 1 }],
+      { duration: Math.max(0.35, step * 1.6) * 1000, delay: Math.max(0, t) * 1000, fill: 'both', easing: 'cubic-bezier(.5,0,.2,1)' });
+    a.pause(); S.anims.push(a); S.lastEnd = Math.max(S.lastEnd, t + Math.max(0.35, step * 1.6));
+  });
+}
+const attrUp = (e, k) => { for (let x = e; x && x.getAttribute; x = x.parentElement) { const v = x.getAttribute(k); if (v) return v; if (x.tagName === 'svg') break; } return null; };
+const getAttrFill = e => { const v = attrUp(e, 'fill'); return v !== 'none'; };
+const strokeOf = e => { const v = attrUp(e, 'stroke'); return !!v && v !== 'none'; };
+/* sorot lembut pada item yang SEDANG diucapkan → mata tahu harus melihat ke mana */
+function focusOn(S, els, ats) {
+  if (M.focus === false || els.length < 2) return;
+  S.ticks.push(t => els.forEach((e, i) => {
+    const end = i < els.length - 1 ? ats[i + 1] : ats[i] + 2.6;
+    e.style.setProperty('--on', Math.min(clamp((t - ats[i] - 0.15) / 0.3), 1 - clamp((t - end) / 0.3)).toFixed(3));
+  }));
+}
+/* sorotan judul: d.mark = "underline" | "marker" menggambar garis/stabilo di bawah *kata* pada d.markCue */
+const marked = (d, s) => d.mark ? esc(s).replace(/\*([^*]+)\*/g, `<span class="hl mk ${d.mark}"><i></i><span>$1</span></span>`) : rich(s);
+function drawMarks(S, d, el) { el.querySelectorAll('.mk>i').forEach((m, i) => R(S, m, 'growx', A(d.markAt, 1.0) + i * 0.3, 0.5)); }
+function sourceNote(S, d, wrap) {
+  if (!d.source) return;
+  const e = h('div', 'srcnote t blk', esc(/^en/i.test(M.lang || '') ? 'Source: ' : 'Sumber: ') + esc(d.source)); wrap.appendChild(e); R(S, e, 'fade', d.layout === 'bignum' ? A(d.valueAt, 0.4) + 0.5 : 0.8, 0.5);
+}
 function tick(S, at, dur, fn) {
   S.ticks.push(local => fn(easeOut(clamp((local - at) / dur))));
   S.lastEnd = Math.max(S.lastEnd, at + dur);
@@ -73,12 +104,13 @@ const fmtNum = (v, dec, group = true) => new Intl.NumberFormat(M.lang || 'id-ID'
 function head(S, d, wrap) {
   const box = h('div', 'hd-wrap blk');
   if (d.eyebrow) { const e = h('div', 'eyebrow t', esc(d.eyebrow)); box.appendChild(e); R(S, e, 'fade', 0.1, 0.5); }
-  const t = h('h1', 'hd t', rich(d.headline || d.title || ''));
-  box.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7);
+  const t = h('h1', 'hd t', marked(d, d.headline || d.title || ''));
+  box.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7); drawMarks(S, d, t);
   wrap.appendChild(box);
   return box;
 }
 
+const sc_svg = {};
 /* ========================= LAYOUTS ========================= */
 const L = {};
 
@@ -91,7 +123,7 @@ L.title = (S, d, root) => {
   const art = h('div', 'art blk');
   art.innerHTML = `<svg viewBox="0 0 560 560"><g class="r1"><circle cx="280" cy="280" r="268" fill="none" stroke="var(--accent)" stroke-opacity=".5" stroke-width="3" stroke-dasharray="2 16" stroke-linecap="round"/><circle cx="280" cy="12" r="9" fill="var(--accent)"/></g><g class="r2"><circle cx="280" cy="280" r="200" fill="none" stroke="var(--accent)" stroke-opacity=".35" stroke-width="3"/><circle cx="480" cy="280" r="9" fill="var(--accent)"/></g></svg><div class="core">${icon(d.icon || 'sparkles')}</div>`;
   w.append(left, art); root.appendChild(w);
-  R(S, art, 'pop', 0.35, 0.9);
+  R(S, art, 'pop', 0.35, 0.9); drawIcon(S, art.querySelector('.core'), 0.7, 0.9);
   const r1 = art.querySelector('.r1'), r2 = art.querySelector('.r2');
   S.ticks.push(local => { r1.style.transformOrigin = '280px 280px'; r1.style.transform = `rotate(${local * 9}deg)`; r2.style.transformOrigin = '280px 280px'; r2.style.transform = `rotate(${-local * 14}deg)`; });
 };
@@ -121,13 +153,14 @@ L.section = (S, d, root) => {
 L.bullets = (S, d, root) => {
   const w = h('div', 'l-bullets'); const left = h('div', 'blk');
   if (d.eyebrow) { const e = h('div', 'eyebrow t', esc(d.eyebrow)); left.appendChild(e); R(S, e, 'fade', 0.1, 0.5); }
-  const t = h('h1', 'hd t', rich(d.headline)); left.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7);
+  const t = h('h1', 'hd t', marked(d, d.headline)); left.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7); drawMarks(S, d, t);
   if (d.lede) { const l = h('p', 'lede t', rich(d.lede)); left.appendChild(l); R(S, l, 'rise', A(d.ledeAt, 0.5), 0.7); }
   const st = h('div', 'stack');
   (d.items || []).forEach(it => {
     const c = h('div', 'card surface blk', `<div class="badge">${icon(it.icon || 'check')}</div><div class="tx"><div class="ct t">${esc(it.title)}</div>${it.text ? `<div class="cx t">${esc(it.text)}</div>` : ''}</div>`);
     st.appendChild(c); R(S, c, 'right', A(it.at, 1), 0.65);
   });
+  focusOn(S, [...st.children], (d.items || []).map(it => A(it.at, 1)));
   w.append(left, st); root.appendChild(w);
 };
 
@@ -140,7 +173,8 @@ L.steps = (S, d, root) => {
     if (i > 0) c.appendChild(h('div', 'join', icon('arrow')));
     g.appendChild(c); R(S, c, 'rise', A(it.at, 1), 0.65);
   });
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  focusOn(S, [...g.children], (d.items || []).map(it => A(it.at, 1)));
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
 };
 
 L.stats = (S, d, root) => {
@@ -157,14 +191,15 @@ L.stats = (S, d, root) => {
     v.textContent = pre + fmtNum(0, dec, grp) + suf;
     tick(S, at + 0.1, 1.3, p => { v.textContent = pre + fmtNum(it.value * p, dec, grp) + suf; });
   });
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  focusOn(S, [...g.children], (d.items || []).map(it => A(it.at, 1)));
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
 };
 
 L.split = (S, d, root) => {
   const w = h('div', 'l-split'); const left = h('div');
   const hb = h('div', 'blk');
   if (d.eyebrow) { const e = h('div', 'eyebrow t', esc(d.eyebrow)); hb.appendChild(e); R(S, e, 'fade', 0.1, 0.5); }
-  const t = h('h1', 'hd t', rich(d.headline)); hb.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7);
+  const t = h('h1', 'hd t', marked(d, d.headline)); hb.appendChild(t); R(S, t, 'rise', A(d.headlineAt, 0.18), 0.7); drawMarks(S, d, t);
   if (d.lede) { const l = h('p', 'lede t', rich(d.lede)); hb.appendChild(l); R(S, l, 'rise', A(d.ledeAt, 0.5), 0.7); }
   left.appendChild(hb);
   if (d.items && d.items.length) {
@@ -176,6 +211,7 @@ L.split = (S, d, root) => {
   let panel;
   if (v.type === 'image') {
     panel = h('div', 'panel image blk surface'); const im = h('img'); im.src = asset(v.src); panel.appendChild(im);
+    if (v.still !== true) S.ticks.push(t => { im.style.transform = `scale(${(1 + 0.05 * clamp(t / S.dur)).toFixed(5)})`; }); // foto tetap "hidup"; teks tidak ikut bergerak
   } else if (v.type === 'phone') {
     // mockup HP: screenshot di dalam bingkai; badge status (mis. "Tersambung") DI DALAM panel, tidak pernah melayang di atas judul
     panel = h('div', 'panel phone blk');
@@ -185,8 +221,13 @@ L.split = (S, d, root) => {
     panel = h('div', 'panel code blk'); panel.appendChild(h('div', 'dots3', '<i></i><i></i><i></i>'));
     const base = A(v.at, 1);
     (v.lines || []).forEach((ln, i) => { const e = h('div', 'ln t', esc(ln) || ' '); panel.appendChild(e); R(S, e, 'fade', base + i * 0.28, 0.35); });
+  } else if (v.type === 'draw') {
+    // ilustrasi garis buatan sendiri (SVG flat, sudah diperiksa validate) yang menggambar dirinya
+    panel = h('div', 'panel draw blk', sc_svg[v.src] || ''); const sv = panel.querySelector('svg');
+    if (!sv) throw new Error('SVG ilustrasi tidak terbaca: ' + v.src);
+    sv.removeAttribute('width'); sv.removeAttribute('height'); drawStrokes(S, sv, A(v.at, 0.4) + 0.3, v.dur || 2.4);
   } else {
-    panel = h('div', 'panel icon blk'); panel.appendChild(h('div', 'big', icon(v.icon || 'sparkles')));
+    panel = h('div', 'panel icon blk'); panel.appendChild(h('div', 'big', icon(v.icon || 'sparkles'))); drawIcon(S, panel.querySelector('.big'), A(v.at, 0.4) + 0.2, 1.1);
     (v.icons || []).slice(0, 4).forEach((n, i) => {
       const s = h('div', 'sat s' + i, icon(n));
       panel.appendChild(s); R(S, s, 'pop', A(v.at, 1) + 0.2 + i * 0.25, 0.6);
@@ -207,7 +248,7 @@ L.compare = (S, d, root) => {
   const a = side(d.left || {}, 'a', 'x'), b = side(d.right || {}, 'b', 'check');
   const vs = h('div', 'vs', 'VS');
   if (PORTRAIT) g.append(a, vs, b); else g.append(a, b, vs);  // portrait: VS duduk di sela kolom, tak pernah menimpa teks
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
   const la = A((d.left || {}).at, 1), lb = A((d.right || {}).at, 3);
   R(S, a, 'left', la, 0.7); R(S, b, 'right', lb, 0.7); R(S, vs, 'pop', Math.min(la, lb) + 0.3, 0.5);
 };
@@ -239,7 +280,7 @@ L.timeline = (S, d, root) => {
     R(S, c.querySelector('.ct'), 'rise', at + 0.1, 0.6);
     if (it.text) R(S, c.querySelector('.cx'), 'rise', at + 0.2, 0.6);
   });
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
 };
 
 function timelineV(S, d, root) {
@@ -257,7 +298,7 @@ function timelineV(S, d, root) {
     R(S, node, 'pop', at, 0.5); R(S, c, 'rise', at + 0.05, 0.6);
     if (seg) { const nx = A(items[i + 1].at, at + 1); R(S, seg, 'growy', Math.max(at + 0.3, nx - 0.5), 0.5); }
   });
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
 }
 
 L.bars = (S, d, root) => {
@@ -275,7 +316,7 @@ L.bars = (S, d, root) => {
       { duration: 1100, delay: (at + 0.1) * 1000, fill: 'both', easing: EASE.growx }), {})); S.anims[S.anims.length - 1].pause();
     tick(S, at + 0.1, 1.1, p => { vl.textContent = pre + fmtNum(it.value * p, dec) + suf; });
   });
-  body.appendChild(g); page.appendChild(body); root.appendChild(page);
+  body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
 };
 
 /* ========================= BUILD ========================= */
@@ -313,17 +354,35 @@ function buildScene(sc, index) {
   S.el = h('section', 'scene'); S.el.dataset.layout = sc.layout; S.el.dataset.id = sc.id;
   const fn = L[sc.layout]; if (!fn) throw new Error('layout tidak dikenal: ' + sc.layout);
   fn(S, sc, S.el); stage.appendChild(S.el);
-  // fade/slide masuk & keluar scene: satu animasi, offset eksplisit -> tidak saling menimpa
-  const inF = Math.min(0.5, S.dur * 0.2) / S.dur, outF = 1 - Math.min(0.4, S.dur * 0.15) / S.dur;
-  const first = index === 0, last = index === TL.scenes.length - 1;
-  const a = S.el.animate([
-    { opacity: first ? 1 : 0, transform: first ? 'none' : 'translateY(18px)', offset: 0, easing: 'cubic-bezier(.2,.8,.2,1)' },
-    { opacity: 1, transform: 'none', offset: inF },
-    { opacity: 1, transform: 'none', offset: outF, easing: 'ease-in' },
-    { opacity: 0, transform: 'translateY(-14px)', offset: 1 },
-  ], { duration: S.dur * 1000, fill: 'both' });
+  if (sc.tone === 'accent') S.el.dataset.tone = 'accent';
+  // transisi punya ARTI: wipe = babak baru, push = pindah topik (bab), fade = lanjutan pikiran yang sama
+  S.enter = transitionOf(index); const next = index < TL.scenes.length - 1 ? transitionOf(index + 1) : 'fade';
+  S.T = Math.min(0.55, S.dur * 0.2);
+  const inF = (S.enter === 'fade' ? Math.min(0.5, S.dur * 0.2) : S.T) / S.dur, outF = 1 - Math.min(0.4, S.dur * 0.15) / S.dur;
+  const EIO = 'cubic-bezier(.65,0,.2,1)', ax = PORTRAIT ? 'Y' : 'X';
+  const from = { fade: { opacity: 0, transform: 'translateY(18px)', easing: 'cubic-bezier(.2,.8,.2,1)' }, cut: {}, push: { transform: `translate${ax}(100%)`, easing: EIO },
+    wipe: { clipPath: PORTRAIT ? 'inset(100% 0 0 0)' : 'inset(0 0 0 100%)', easing: EIO } }[index === 0 ? 'cut' : S.enter];
+  const base = { opacity: 1, transform: 'none', clipPath: 'inset(0 0 0 0)' };
+  const a = S.el.animate([{ ...base, ...from, offset: 0 }, { ...base, offset: inF }, { ...base, offset: outF, easing: 'ease-in' },
+    next === 'fade' ? { ...base, opacity: 0, transform: 'translateY(-14px)', offset: 1 } : { ...base, offset: 1 }], { duration: S.dur * 1000, fill: 'both' });
   a.pause(); S.anims.push(a);
   return S;
+}
+
+function transitionOf(i) {
+  const sc = TL.scenes[i], pv = TL.scenes[i - 1]; if (!pv) return 'fade';
+  if (sc.transition) return sc.transition;
+  if (M.transitions && M.transitions !== 'auto') return M.transitions;
+  if (['section', 'outro'].includes(sc.layout) || (sc.tone || '') !== (pv.tone || '')) return 'wipe';
+  if (sc.chapter && pv.chapter && sc.chapter !== pv.chapter) return 'push';
+  return 'fade';
+}
+const hasChrome = S => S && !['title', 'outro', 'section'].includes(S.d.layout) && S.d.chrome !== false && S.d.tone !== 'accent';
+/* nilai cubic-bezier(.65,0,.2,1) — sama persis dengan easing scene yang masuk, jadi kedua tepi menempel */
+function bez(x, x1 = 0.65, y1 = 0, x2 = 0.2, y2 = 1) {
+  x = clamp(x); let a = 0, b = 1, u = x; const f = (u, p, q) => 3 * (1 - u) * (1 - u) * u * p + 3 * (1 - u) * u * u * q + u * u * u;
+  for (let i = 0; i < 30; i++) { u = (a + b) / 2; f(u, x1, x2) < x ? a = u : b = u; }
+  return f(u, y1, y2);
 }
 
 function seek(t) {
@@ -338,9 +397,19 @@ function seek(t) {
     for (const a of S.anims) a.currentTime = ms;
     for (const k of S.ticks) k(local);
   }
+  // push/wipe: scene lama ditahan di posisi akhirnya di bawah scene baru sampai tertutup → tidak ada layar kosong
+  const pv = cur && cur.index > 0 ? scenes[cur.index - 1] : null, lt = cur ? t - cur.start : 0;
+  if (pv && ['push', 'wipe'].includes(cur.enter) && lt < cur.T && !window.__SOLO__) {
+    pv.el.style.display = 'block';
+    for (const a of pv.anims) a.currentTime = pv.dur * 1000 - 0.01;
+    for (const k of pv.ticks) k(pv.dur);
+    pv.el.style.translate = cur.enter === 'push' ? (PORTRAIT ? `0 ${-100 * bez(lt / cur.T)}%` : `${-100 * bez(lt / cur.T)}% 0`) : 'none';
+  }
+  for (const S of scenes) if (!(S === pv && pv.el.style.display === 'block')) S.el.style.translate = 'none';
   // chrome
-  const showChrome = cur && !['title', 'outro', 'section'].includes(cur.d.layout) && cur.d.chrome !== false;
-  chromeEls.wrap.style.opacity = showChrome ? 1 : 0;
+  const showChrome = hasChrome(cur), same = !pv || hasChrome(pv) === showChrome, cp = same ? 1 : clamp((lt - (['push', 'wipe'].includes(cur.enter) ? cur.T : 0)) / 0.3);
+  chromeEls.wrap.style.opacity = showChrome ? cp : (same ? 0 : 1 - clamp(lt / 0.15));
+  chromeEls.wrap.parentElement.classList.toggle('on-tone', !!cur && cur.d.tone === 'accent' && lt > cur.T * 0.5);
   if (cur) chromeEls.chap.textContent = cur.d.chapter || '';
   chromeEls.bar.style.width = (clamp(t / TL.total) * 100) + '%';
   // captions
@@ -385,7 +454,7 @@ function sceneOverflows(S) {
   if (brokenWords(S.el).length) return true;
   for (const hd of S.el.querySelectorAll('.hd')) {
     const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
-    if (lines > (PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2))) return true;
+    if (lines > (PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split,.l-evidence') ? 3 : 2))) return true;
   }
   return false;
 }
@@ -430,7 +499,15 @@ window.lint = () => {
     }
     return items;
   }
-  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill')].filter(visible).map(o => ({ o, r: o.getBoundingClientRect() }));
+  // bagian yang benar-benar terlihat: gambar yang di-zoom di dalam bingkai terpotong oleh bingkainya
+  const clipped = o => {
+    const q = o.getBoundingClientRect(), r = { left: q.left, top: q.top, right: q.right, bottom: q.bottom };
+    for (let x = o.parentElement; x && x !== stage; x = x.parentElement) if (getComputedStyle(x).overflowX !== 'visible') {
+      const c = x.getBoundingClientRect(); r.left = Math.max(r.left, c.left); r.top = Math.max(r.top, c.top); r.right = Math.min(r.right, c.right); r.bottom = Math.min(r.bottom, c.bottom);
+    }
+    return r;
+  };
+  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill, .fn, .cd, .dframe, .rfm, .doc')].filter(visible).map(o => ({ o, r: clipped(o) })).filter(g => g.r.right > g.r.left && g.r.bottom > g.r.top);
   const blocks = root => [...root.querySelectorAll('.blk')].filter(visible);
   const chromeEls_ = () => visible(chromeEls.wrap) ? [chromeEls.chap, chromeEls.wrap.querySelector('.brand')].filter(Boolean) : [];
 
@@ -484,15 +561,15 @@ window.lint = () => {
       const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize), ls = parseFloat(cs.letterSpacing) || 0;
       if (fs < MINFS) add('error', 'font', `teks ${lb(t)} ${fs}px < ${MINFS}px`);
       if (ls / fs < -0.026) add('error', 'tracking', `letter-spacing ${(ls / fs).toFixed(3)}em pada ${lb(t)} — huruf bisa menempel`);
-      if (t.scrollWidth > t.clientWidth + 6 && cs.display !== 'inline' && cs.overflow !== 'hidden') add('error', 'overflow', `teks meluap: ${lb(t)}`);
+      if (t.scrollWidth > t.clientWidth + (t.querySelector('.mw') ? 24 : 6) && cs.display !== 'inline' && cs.overflow !== 'hidden') add('error', 'overflow', `teks meluap: ${lb(t)}`);
     }
     for (const hd of S.el.querySelectorAll('.hd')) {
       const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
-      const max = PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split') ? 3 : 2);
+      const max = PORTRAIT ? (hd.classList.contains('xl') ? 4 : 3) : (hd.classList.contains('xl') || hd.closest('.l-bullets,.l-split,.l-evidence') ? 3 : 2);
       if (lines > max) add('error', 'headline', `headline ${lines} baris (maks ${max}): ${lb(hd)}`);
     }
     // ritme: jarak antar saudara sama, sejajar, tinggi kartu sama
-    for (const c of S.el.querySelectorAll('.stack,.steps,.stats,.cmp,.bars,.chips,.pts,.tl,.tlv')) {
+    for (const c of S.el.querySelectorAll('.stack,.steps,.stats,.cmp,.bars,.chips,.pts,.tl,.tlv,.fl,.dl,.lines')) {
       const kids = [...c.children].filter(k => visible(k) && !k.matches('.vs')); if (kids.length < 2) continue;
       let rs = kids.map(k => k.getBoundingClientRect());
       if (c.matches('.chips')) {  // chip boleh membungkus ke baris baru: periksa per baris
@@ -505,12 +582,16 @@ window.lint = () => {
       const row = rs.every(r => Math.abs(r.top - rs[0].top) < 2) && rs.some(r => Math.abs(r.left - rs[0].left) > 2);
       const gaps = rs.slice(1).map((r, i) => row ? r.left - rs[i].right : r.top - rs[i].bottom);
       if (Math.max(...gaps) - Math.min(...gaps) > 2) add('error', 'spacing', `jarak antar item ${nm(c)} tidak sama (${gaps.map(g => Math.round(g)).join(', ')} px)`);
-      if (Math.min(...gaps) < 8 && !c.matches('.tl,.tlv')) add('error', 'spacing', `item ${nm(c)} terlalu rapat (${Math.round(Math.min(...gaps))} px)`);
+      if (Math.min(...gaps) < 8 && !c.matches('.tl,.tlv,.fl')) add('error', 'spacing', `item ${nm(c)} terlalu rapat (${Math.round(Math.min(...gaps))} px)`);
       if (row) {
-        if (!c.matches('.tl,.chips') && rs.some(r => Math.abs(r.bottom - rs[0].bottom) > 2)) add('error', 'align', `tinggi kartu ${nm(c)} tidak sama`);
+        if (!c.matches('.tl,.chips,.fl') && rs.some(r => Math.abs(r.bottom - rs[0].bottom) > 2)) add('error', 'align', `tinggi kartu ${nm(c)} tidak sama`);
         const firsts = kids.map(k => k.querySelector('.t')).filter(Boolean).map(t => t.getBoundingClientRect().top);
         if (firsts.length === kids.length && Math.max(...firsts) - Math.min(...firsts) > 3) add('error', 'align', `teks utama di ${nm(c)} tidak sejajar (selisih ${Math.round(Math.max(...firsts) - Math.min(...firsts))} px)`);
       } else if (rs.some(r => Math.abs(r.left - rs[0].left) > 2)) add('error', 'align', `item ${nm(c)} tidak rata kiri`);
+    }
+    for (const c of S.el.querySelectorAll('.art .core')) {  // ikon harus tepat di pusat lingkarannya
+      const a = c.getBoundingClientRect(), b = c.closest('.art').querySelector('.r2 circle').getBoundingClientRect();
+      if (Math.abs((a.left + a.right - b.left - b.right) / 2) > 3 || Math.abs((a.top + a.bottom - b.top - b.bottom) / 2) > 3) add('error', 'align', 'ikon judul tidak di tengah lingkarannya');
     }
     // gambar/logo rusak atau tidak termuat
     for (const im of [...S.el.querySelectorAll('img'), ...(S === scenes[0] ? document.querySelectorAll('.chrome img') : [])])
@@ -552,6 +633,7 @@ window.lint = () => {
 
 /* ---------- boot ---------- */
 (async function boot() {
+  if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r));
   [TL, ICONS] = await Promise.all([
     fetch('/project/build/timeline.json').then(r => r.json()),
     fetch('/icons.json').then(r => r.json()),
@@ -574,6 +656,10 @@ window.lint = () => {
     const css = Object.entries(M.font.files || {}).map(([w, f]) => `@font-face{font-family:"${M.font.family}";font-weight:${w};src:url("${asset(f)}")}`).join('');
     document.head.appendChild(h('style', null, css + `#stage{--font:"${M.font.family}","Motion Sans",sans-serif}`));
   }
+  // bentuk sudut ikut proyek user (radius komponen di kodenya): rounded / soft / sharp
+  stage.style.setProperty('--rk', { rounded: 1, soft: 0.5, sharp: 0.12 }[M.shape] ?? 1);
+  stage.style.setProperty('--brand-c', acc); stage.style.setProperty('--on-brand', getComputedStyle(stage).getPropertyValue('--on-accent').trim() || '#FFFFFF');
+  for (const sc of TL.scenes) if (sc.visual && sc.visual.type === 'draw') sc_svg[sc.visual.src] = await fetch(asset(sc.visual.src)).then(r => r.text());
   setupBackground(); setupChrome(); if (M.captions) setupCaptions();
   TL.scenes.forEach((sc, i) => scenes.push(buildScene(sc, i)));
   await document.fonts.ready;

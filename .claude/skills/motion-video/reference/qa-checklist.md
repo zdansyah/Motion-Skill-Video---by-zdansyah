@@ -30,6 +30,10 @@
 - [ ] Ikon relevan dengan isi; logo terbaca di latar.
 - [ ] Tidak ada ruang kosong janggal (scene hampir kosong → tambah poin atau ganti layout `quote`/`section`).
 - [ ] Layout berikutnya tidak identik >2 kali berturut-turut.
+- [ ] Tes anti-slide (`storytelling.md` §6) dijawab dari contact sheet; peringatan "terasa seperti slide" nol.
+- [ ] `demo`: `stills --at <id-scene>` → bingkai pas di elemen yang diucapkan, kursor tidak menutupi angka/teks penting.
+- [ ] `draw`: benda langsung dikenali; `reveal`: kedua gambar seukuran.
+- [ ] Yang disebut di narasi terlihat di layar. Data punya `source` (atau `false` = milik user). Kutipan `evidence` benar-benar ada.
 - [ ] Kontras: teks muted masih terbaca (tema terang: periksa khusus).
 
 ## C. Setelah `render` (laporan `VERIFIKASI`)

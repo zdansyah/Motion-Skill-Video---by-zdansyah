@@ -241,6 +241,7 @@
     {
       "id": "s10",
       "layout": "bars",
+      "source": false,
       "chapter": "Alur",
       "headline": "Waktu kerja *lebih singkat*",
       "suffix": "%",

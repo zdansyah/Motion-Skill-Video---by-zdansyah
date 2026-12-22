@@ -12,7 +12,7 @@ Semua dikerjakan lokal: `Python + ffmpeg + Node/Playwright` (render frame-by-fra
 
 1. **Audio adalah jam tunggal.** Durasi scene = durasi file audio TTS yang *diukur* (ffprobe) + lead/tail tetap, dibulatkan ke frame. Tidak pernah ditebak → video tidak bisa "lari" dari suara.
 2. **Animasi menempel di kata.** Di narasi, tulis penanda `[[nama]]` tepat sebelum kata yang memicu elemen. Waktu kata datang dari boundary TTS (atau jeda nyata di audio), bukan dari perkiraan.
-3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 11 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
+3. **Hanya layout dari pustaka — tidak ada scene buatan sendiri.** 19 layout bergrid, ukuran font minimum 30px, safe area tetap. Tidak ada posisi bebas → tidak ada teks/ikon bertumpuk. `lint` membuktikannya di browser sebelum render, di titik akhir **dan** sepanjang animasi. Lihat "Anti-anomali" di bawah.
 4. **Flat & clean — tanpa gradasi.** Latar satu warna solid, satu aksen (≈10% layar), tanpa gradien/glow/bayangan/blur, satu font (Inter, **dibundel** di `player/fonts/` → tampilan sama di semua komputer), 3 berat huruf, satu skala ukuran, spacing kelipatan 8. Eye-catching datang dari **ukuran, kontras, ruang kosong, dan ritme gerak**, bukan dari efek. Lint menolak gradien & bayangan.
 5. **Kurangi teks, jangan kecilkan font.** Layar = angka, kata kunci, ikon; suara = penjelasan. Batas karakter ada agar tetap lega.
 
@@ -31,6 +31,7 @@ Semua perintah: `python3 .claude/skills/motion-video/scripts/build.py <perintah>
 | 5 | Suara + timeline | `audio video-saya` | `build/timeline.json`, `voice.wav`, tabel durasi |
 | 6 | Cek layout di browser | `lint video-saya` | harus **lint OK** (✗ = wajib diperbaiki, ⚠ = lihat di stills) |
 | 7 | **Lihat hasilnya** | `stills video-saya` lalu **Read** `build/stills/sheet_*.png` | contact sheet tiap scene |
+| 7b | Lihat tengah animasi/transisi | `stills video-saya --at demo` atau `--at 12.4,13.0` | 6 titik sepanjang scene, atau detik tertentu |
 | 8 | Preview cepat (opsional) | `preview video-saya` | `out/preview.mp4` 960×540 |
 | 9 | Render final + audit | `render video-saya` | `out/<judul>.mp4` + laporan `VERIFIKASI`. Versi lama otomatis diarsipkan ke `out/archive/` |
 
@@ -46,7 +47,7 @@ Gejala yang pernah terjadi: satu scene tampil lain dari yang lain — badge/mock
 
 | Penyebab | Pencegahan (wajib) |
 |---|---|
-| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk demo aplikasi pakai `split` + `visual.type:"phone"` (screenshot dalam bingkai HP, `badge` status di DALAM panel). Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
+| AI membuat **scene/HTML/CSS sendiri** karena layout pustaka "kurang pas" (mis. HP + badge melayang + garis putus-putus) | **Dilarang.** Jangan mengedit `player/` per video dan jangan menambah elemen berposisi bebas. Pilih layout yang ada; untuk demo aplikasi pakai `demo` (kamera mendekat ke bagian yang diucapkan) atau `split` + `visual.type:"phone"` (`badge` status di DALAM panel). Bila benar-benar tidak ada layout yang cocok, katakan ke user — jangan improvisasi. |
 | Elemen muncul/bergerak lalu **menabrak teks di tengah animasi** | `lint` menyampel tiap 0,25 dtk (`motion-overlap`) dan memeriksa ikon/gambar/panel/badge vs teks (`visual-overlap`). |
 | **Font sistem berbeda** (Inter tidak terpasang → font pengganti lebih lebar → teks membungkus beda, huruf menempel) | Font dibundel; runtime gagal keras bila font tidak termuat. Jangan mengganti `meta.font` tanpa file font. |
 | Teks terlalu panjang untuk kolom | Auto-fit (`fit1` rapatkan jarak → `fit2` turunkan huruf satu tingkat, tetap ≥ minimum) lalu `lint` menolak sisanya: `safe-area`, `text-overlap`, `word-break` (kata terbelah), `clipped`, `spacing`/`align` (jarak & perataan tidak konsisten). ⚠ `dense` = sudah dipadatkan otomatis — lebih rapi bila teks diringkas. |
@@ -142,9 +143,10 @@ Bila user tidak menjawab: tema & warna tetap dari proyek user bila ada; bila tid
 Format lengkap: `reference/storyboard-format.md`. Contoh utuh 13 scene: `examples/demo/storyboard.json`.
 
 ### Naskah dulu, tunggu persetujuan
-Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bukti/cara → ajakan**. Hook harus terasa di ~5 detik pertama (janji nilai, pertanyaan tajam, atau angka mengejutkan); tawarkan 3 pilihan hook bila user ingin lebih menarik. Tunjukkan naskah (`build.py script <proyek>` menghasilkan `out/naskah.txt`, `--elevenlabs` menambah tag `<break>`), **tunggu disetujui**, baru storyboard/render. Untuk suara non-edge (ElevenLabs/rekaman sendiri) simpan per scene sebagai `audio/<id>.mp3` dan pakai provider `files`.
+**Baca `reference/storytelling.md`**: pilih konsep (3 kandidat → 1), alur, dan visual dari kata kerja kalimat. Alur dasar: **hook → masalah/rasa penasaran → isi utama → bukti/cara → penutup yang menjawab hook + satu ajakan**. Urutan ini boleh diubah; jangan membuat semua video bersusunan sama. Hook harus terasa di ~5 detik pertama (janji nilai, pertanyaan tajam, atau angka mengejutkan); tawarkan 3 pilihan hook bila user ingin lebih menarik. Tunjukkan naskah (`build.py script <proyek>` menghasilkan `out/naskah.txt`, `--elevenlabs` menambah tag `<break>`), **tunggu disetujui**, baru storyboard/render. Untuk suara non-edge (ElevenLabs/rekaman sendiri) simpan per scene sebagai `audio/<id>.mp3` dan pakai provider `files`.
 
 ### Pola scene menurut topik
+Resep lebih kaya per jenis video ada di `storytelling.md` §8. Pola dasar:
 | Topik | Urutan layout yang bagus |
 |---|---|
 | Edukasi/tutorial | `title` → `bullets` (agenda) → [`section` → `steps`/`split` → `stats`] ×bab → recap `bullets` → `outro` |
@@ -176,6 +178,17 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 | Dua pilihan/sebelum-sesudah | `compare` | 2–4 poin tiap sisi ≤ 60 kar. |
 | Penjelasan + ilustrasi/gambar/kode | `split` | visual: `icon` / `image` / `code` |
 | Kutipan/pernyataan kuat | `quote` | ≤ 140 kar. |
+| Hook, pernyataan bertahap | `statement` | 1–3 baris ≤ 24 kar. |
+| Satu angka penting (+ pembanding) | `bignum` | tampil ≤ 12 kar. |
+| Tren dari waktu ke waktu | `chart` | 3–12 titik |
+| "Sekian dari sekian" | `pictogram` | total ≤ 24 |
+| Cara kerja / alur | `flow` | 2–5 simpul ikon |
+| Bukti: berita, dokumen, ulasan nyata | `evidence` | kutipan ≤ 170 kar. |
+| Demo aplikasi/web, tunjuk bagian foto/peta | `demo` | ≤ 4 langkah |
+| Sebelum/sesudah (gambar) | `reveal` | 2 gambar seukuran |
+| Ilustrasi buatan sendiri | `split` + `visual.type:"draw"` | SVG garis flat |
+
+**Tersedia di banyak layout:** `mark` + `markCue` (garis/stabilo pada kata saat diucapkan), `source` (catatan sumber), `tone:"accent"` (latar aksen penuh, 1–2 momen saja). Transisi diatur otomatis menurut arti; kartu yang sedang diucapkan otomatis diberi garis fokus.
 
 **Ritme:** jangan pakai layout yang sama >2 scene berturut-turut; selingi layout padat (`bullets`, `steps`) dengan layout lega (`section`, `quote`, `stats`). Jangan memaksa isi: batas karakter ada agar rapi — **ringkas teksnya, jangan kecilkan font**.
 
@@ -194,8 +207,10 @@ Susun naskah dengan alur: **hook → masalah/rasa penasaran → isi utama → bu
 - Ikon hanya dari `player/icons.json` (63 ikon: `check, zap, shield, users, clock, trending, rocket, bulb, target, chart, code, …`). Nama tak dikenal ditolak `validate`.
 - Warna: dari `meta.palette[theme]` hasil `brand` (bg, surface, surface2, line, text, muted, accent). Tanpa proyek: satu aksen `meta.accent` dari logo/brand. Teks di atas aksen otomatis putih/gelap sesuai kontras. Jangan mengarang warna.
 - Logo: `meta.logo` (svg/png transparan, tinggi ≥ 72px) otomatis di pojok kanan-atas + halaman judul.
-- Gambar: `split` dengan `visual:{"type":"image","src":"assets/foto.jpg"}` (rasio ±760×640, di-crop *cover*). Jangan menaruh gambar di layout lain.
+- **Demo layar (UI/UX, web, aplikasi)**: `demo`. Ambil screenshot asli proyek user (lebar ≥ 2000px; bila proyek web bisa dijalankan, potret dengan Playwright `deviceScaleFactor: 2`, data contoh, tanpa data pribadi). Koordinat: `build.py grid <gambar>` lalu Read, jangan menebak.
+- Gambar: `split` dengan `visual:{"type":"image","src":"assets/foto.jpg"}` (rasio ±760×640, di-crop *cover*). Gambar lain hanya lewat `demo`/`reveal`.
 - Screenshot aplikasi/HP: `split` dengan `visual:{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — bingkai HP flat, badge (≤ 22 kar.) selalu di dalam panel di atas HP, tidak menimpa judul.
+- Ilustrasi garis: aturan & contoh di `storyboard-format.md` → *Ilustrasi*.
 - Font kustom: `meta.font = {"family":"Poppins","files":{"400":"assets/f/p4.woff2","800":"assets/f/p8.woff2"}}`.
 
 ## Setelah build — yang harus Anda lakukan

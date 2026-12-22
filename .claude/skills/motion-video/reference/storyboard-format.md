@@ -17,6 +17,9 @@
 | `palette` | dari `brand` | `{"light":{bg,surface,surface2,line,text,muted,accent}, "dark":{…}}` — hex solid, dibaca dari proyek user. Dicek kontras (teks ≥ 4.5:1) |
 | `brandSource`, `themeOptions` | dari `brand` | Folder proyek sumber & tema yang tersedia (bukti, jangan diisi manual) |
 | `accent` | – | Hanya bila tidak ada `palette`: satu warna aksen hex dari logo/brand user (menimpa aksen palet) |
+| `shape` | `rounded` | Bentuk sudut kartu/panel: `rounded` \| `soft` \| `sharp`. Diisi `brand` dari radius komponen proyek user |
+| `transitions` | `auto` | `auto` = `wipe` untuk babak baru (section/outro/ganti `tone`), `push` saat `chapter` berganti, `fade` selain itu. Atau kunci ke satu jenis: `fade` \| `push` \| `wipe` \| `cut` |
+| `focus` | `true` | Kartu yang sedang diucapkan diberi garis aksen. `false` mematikan |
 | `logo` | – | `assets/logo.svg|png` (transparan). Muncul kanan-atas & di title/outro |
 | `brand` | – | Teks pengganti logo |
 | `fps` | `30` | 24 / 25 / 30 / 60 |
@@ -50,6 +53,11 @@
 | `chrome` | `false` untuk menyembunyikan label & logo scene itu |
 | `pacing` | override `lead/tail/cueLead` untuk scene ini |
 | `eyebrow` | teks kecil kapital di atas judul (≤ 24 kar. disarankan) |
+
+| `transition` | paksa cara scene ini MASUK: `fade` \| `push` \| `wipe` \| `cut`. Biasanya tidak perlu diisi |
+| `tone` | `"accent"` = latar penuh warna aksen (flat). Hanya `section`, `statement`, `bignum`. Bila dipakai di satu `section`, pakai di semua `section`. Maks. 1–2 di luar itu |
+| `mark`, `markCue` | sorotan pada `*kata*` di `headline`: `"underline"` (garis) atau `"marker"` (stabilo), digambar tepat saat diucapkan. `*kata*` ≤ 16 kar. |
+| `source` | catatan sumber di bawah (≤ 80; portrait ≤ 44). `false` = angka milik user sendiri. Untuk layout berdata |
 
 Kunci berakhiran `Cue` (mis. `subtitleCue`) atau objek berisi `"cue":"x"` mengikat elemen ke penanda `[[x]]`.
 
@@ -92,11 +100,52 @@ Panjang tampilan angka: 1 tile ≤ 10 · 2 ≤ 7 · 3 ≤ 6 karakter.
 - `{"type":"code","lines":["…"],"cue":"v"}` (1–9 baris, ≤ 34 kar., tampil per baris)
 - `{"type":"phone","src":"assets/layar.png","badge":"Tersambung","badgeIcon":"check","badgeCue":"ok","cue":"v"}` — screenshot aplikasi dalam bingkai HP (screenshot tegak, ±9:19). `badge` ≤ 22 kar., muncul di dalam panel.
 
+- `{"type":"draw","src":"assets/x.svg","cue":"v"}` — ilustrasi garis yang menggambar dirinya. Lihat *Ilustrasi* di bawah.
+Foto (`image`) membesar sangat pelan agar hidup; `"still":true` mematikan.
+
+### `statement` — tipografi bertahap
+`lines:[{text(≤24; portrait ≤28), cue}]` (1–3), `icon`, `eyebrow`. Baris lama meredup saat baris baru diucapkan.
+
+### `bignum` — satu angka raksasa
+`value`, `valueCue`, `prefix`, `suffix`, `decimals`, `label` (≤ 90; portrait ≤ 70), `eyebrow`. Tampilan ≤ 12 kar. (portrait ≤ 9).
+- `from`: angka awal yang tampil dulu lalu berhitung ke `value` saat diucapkan (mis. 45 → 5). Mengisi layar sebelum cue.
+- `short` + `compare:{label, value, cue}`: dua batang dengan panjang sebanding.
+
+### `chart` — garis tren
+`headline`, `points:[{label, value, cue?}]` 3–12 (portrait 3–7), `prefix`/`suffix`/`decimals`, `focus` (nomor titik yang ditonjolkan, bawaan terakhir), `source`.
+Titik tanpa cue diisi di antara cue terdekat; beri cue minimal di titik awal, titik balik, dan akhir. Sumbu mulai dari nol bila wajar; bila tidak, bidang di bawah garis tidak diarsir.
+
+### `pictogram` — "7 dari 10"
+`headline`, `value`, `total` (3–24; portrait 3–20), `icon`, `label` (≤ 60), `valueCue`, `source`.
+
+### `flow` — proses yang mengalir
+`headline`, `items:[{icon, title, text?, cue}]` 2–5. Batas title/text: 2 → 30/80 · 3 → 26/70 · 4 → 22/54 · 5 → 18/40.
+
+### `evidence` — kutipan dari dokumen/berita/ulasan nyata
+`headline` (≤ 44), `lede`, `doc:{publisher(≤26), date(≤16), title(≤70), excerpt(≤170, *bagian kunci* distabilo), cue, markCue}`.
+
+### `demo` — screenshot dengan kamera, bingkai, dan kursor
+`headline`, `frame`: `browser` \| `phone` \| `none` (foto/peta/diagram), `src`, `url`, `steps:[{label(≤42), x, y, w, h, cue}]` (maks. 4; portrait 3), `wideCue` (kamera mundur).
+- `x,y,w,h` = **pecahan 0–1 dari ukuran gambar**. Jangan ditebak: `build.py grid <gambar>` membuat kisi, Read hasilnya, lalu isi.
+- Per langkah: `src` lain (pindah layar), `"click":false` (tanpa kursor, mis. menunjuk angka), `"zoom":false` (tanpa mendekat).
+- `cursor:false` untuk seluruh scene, `maxZoom` bawaan 2.2. Screenshot sebaiknya lebar ≥ 2000px agar tetap tajam.
+
+### `reveal` — sebelum/sesudah
+`headline`, `before:{src, label(≤24)}`, `after:{src, label, cue}`. Dua gambar **berukuran sama**. Garis menyapu penuh, lalu berhenti di tengah.
+
+## Ilustrasi (`split` → `visual.type: "draw"`)
+SVG yang Anda gambar sendiri untuk topik apa pun. Panel menjaganya tetap di tempat. Aturan (ditegakkan `validate`):
+- `viewBox` ±480×400, `fill="none" stroke="currentColor" stroke-width="7"`, ujung bulat; 6–20 bentuk.
+- Warna hanya `none`, `currentColor`, `var(--accent|--text|--muted|--line|--surface|--tint)`. Tanpa gradasi, teks, gambar, filter, `style`.
+- Urutan elemen = urutan digambar: dasar/garis tanah → bentuk besar → detail. Satu bidang aksen saja.
+- Benda dikenali dari siluetnya; sisakan ruang kosong. **Lihat hasilnya di `stills`**; tidak mirip → sederhanakan atau pakai ikon/foto.
+Contoh: `examples/story/assets/warung.svg`.
+
 ### `quote`
 `text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
 
 ## Contoh lengkap
-`examples/demo/storyboard.json` (13 scene, semua layout).
+`examples/demo/storyboard.json` (13 scene, layout dasar) · `examples/story/storyboard.json` (10 scene, layout bercerita).
 
 ## Batas tambahan agar teks tidak terbelah / bertumpuk
 - Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").

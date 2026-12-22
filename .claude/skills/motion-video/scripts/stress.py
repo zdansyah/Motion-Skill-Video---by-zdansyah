@@ -103,6 +103,45 @@ def scenes_for(fmt, caps=False):
     add("quote", ["t", "au"], text=fill(110 if P else 140, 6, hl=True), textCue="t", author=fill(30, 2), authorCue="au")
     add("outro", ["a", "b", "c"], title=fill(title_max, 7, hl=True), subtitle=fill(90 if P else 110, 8), icon="bookmark",
         items=[{"icon": "check", "text": fill(28, i), "cue": c} for i, c in enumerate("abc")])
+    # ---- layout bercerita ----
+    src = fill(44 if P else 80, 3)
+    ln = 28 if P else 24
+    add("statement", ["a", "b", "c"], tone="accent", eyebrow=fill(20), icon="bulb",
+        lines=[{"text": fill(ln, i * 3 + 1, hl=i == 1, maxw=14), "cue": c} for i, c in enumerate("abc")])
+    add("statement", ["a"], lines=[{"text": fill(ln, 5, maxw=14), "cue": "a"}])
+    add("bignum", ["v", "l", "c"], eyebrow=fill(20), value=987654321 if not P else 9876543, valueCue="v", label=fill(70 if P else 90, 2, hl=True), labelCue="l",
+        short=fill(26, 1), compare={"value": 1234567, "label": fill(26, 3), "cue": "c"}, source=src)
+    add("bignum", ["v"], value=87, suffix="%", valueCue="v", label=fill(40, 2), source=False)
+    for n in ((3, 7) if P else (3, 8, 12)):
+        cs = [chr(97 + i) for i in range(n)]
+        add("chart", cs, headline=fill(hd("chart"), n, hl=True), suffix=" jt", decimals=1, source=src, mark="underline" if n == 3 else None,
+            points=[{"label": ("Kuartal 2026"[:7 if P or n > 8 else 12]), "value": [12.5, 48.2, 31, 95.4, 20, 77, 88.8, 64, 99.9, 120, 80, 144][i], "cue": c} for i, c in enumerate(cs)])
+        if S[-1]["mark"] is None:
+            del S[-1]["mark"]
+        else:
+            S[-1]["headline"] = "Penjualan naik *berkelanjutan* setiap kuartal"
+    for t, v in ((3, 1), (10, 7), (20 if P else 24, 20 if P else 23)):
+        add("pictogram", ["v"], headline=fill(hd("pictogram"), t, hl=True), total=t, value=v, icon="user", valueCue="v", label=fill(60, 4), source=src)
+    for n in range(2, (5 if P and caps else 6)):
+        cs = [chr(97 + i) for i in range(n)]
+        tm, xm = SB.BY_N["flow"][n] if not P else (34, 90)
+        wm = SB.WORD_MAX["flow"].get(n, 99) if not P else 99
+        if P and n > 4:
+            continue
+        add("flow", cs, headline=fill(hd("flow"), n, hl=True), source=src if n < 4 else None,
+            items=[{"icon": ["cart", "wallet", "cpu", "mail", "check"][i], "title": fill(tm, i, maxw=wm), "text": fill(xm, i + 4), "cue": c} for i, c in enumerate(cs)])
+    add("evidence", ["d", "m"], eyebrow=fill(20), headline="Riset: *produktivitas* tim naik", mark="marker", lede=fill(110 if P else 130, 2),
+        doc={"publisher": fill(26, 1), "date": "12 Desember 2026", "title": fill(70, 3), "cue": "d", "markCue": "m",
+             "excerpt": fill(60, 2) + " *" + fill(60, 7) + "* " + fill(46, 9)})
+    boxes = [(0, 0, .3, .12), (.55, .3, .4, .2), (.1, .7, .5, .25), (.7, .85, .3, .15)]
+    for frame, img in (("browser", "test.jpg"), ("phone", "screen.png"), ("none", "test.jpg")):
+        k2 = 3 if P else 4
+        cs = [chr(97 + i) for i in range(k2)]
+        add("demo", cs + ["w"], headline=fill(hd("demo"), 3, hl=True), frame=frame, src="assets/" + img, url="https://www.contoh-toko.co.id/ab", wideCue="w",
+            steps=[{"label": fill(48 if P else 42, i), "x": b[0], "y": b[1], "w": b[2], "h": b[3], "cue": c} for i, (c, b) in enumerate(zip(cs, boxes))])
+    add("reveal", ["a"], headline=fill(hd("reveal"), 3, hl=True), before={"src": "assets/test.jpg", "label": fill(24, 1)},
+        after={"src": "assets/screen.png", "label": fill(24, 3), "cue": "a"})
+    add("split", ["v"], headline=fill(hd("split"), 2), lede=fill(80, 1), visual={"type": "draw", "src": "assets/ilustrasi.svg", "cue": "v"})
     # kasus ekstrem: token panjang tanpa spasi
     add("bullets", ["a", "b"], headline="Kunjungi *tokokami*", lede="www.tokokuenakbangetmurahsekali.co.id",
         items=[{"icon": "link", "title": "Pertanggungjawabannya", "text": "Hubungi https://contoh.co.id/promo-akhir-tahun", "cue": "a"},
@@ -114,32 +153,40 @@ def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "stress")
     build = os.path.join(HERE, "build.py")
     demo_logo = os.path.join(HERE, "..", "examples", "demo", "assets", "logo.svg")
-    results = []
-    for fmt in ("landscape", "portrait"):
-        for caps in (False, True):
-            p = os.path.join(out, f"{fmt}{'-caps' if caps else ''}")
-            shutil.rmtree(p, ignore_errors=True)
-            os.makedirs(os.path.join(p, "assets"))
-            shutil.copy(demo_logo, os.path.join(p, "assets", "logo.svg"))
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1600x1200", "-frames:v", "1",
-                            os.path.join(p, "assets", "test.jpg")], check=True)
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x2280", "-frames:v", "1",
-                            os.path.join(p, "assets", "screen.png")], check=True)
-            sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": caps, "theme": "dark", "logo": "assets/logo.svg",
-                           "fps": 30, "tts": {"provider": "mock"}}, "scenes": scenes_for(fmt, caps)}
-            json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-            ok = True
-            for cmd in ("validate", "audio", "lint"):
-                r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
-                tail = (r.stdout + r.stderr).strip().splitlines()
-                issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
-                if r.returncode or (cmd == "lint" and issues):
-                    print(f"\n[{fmt}{' +subtitle' if caps else ''}] {cmd}:")
-                    print("\n".join(issues or tail[-8:]))
-                if r.returncode:
-                    ok = False
-                    break
-            results.append((fmt, caps, ok, len(sb["scenes"])))
+    def run(job):
+        fmt, caps = job
+        p = os.path.join(out, f"{fmt}{'-caps' if caps else ''}")
+        shutil.rmtree(p, ignore_errors=True)
+        os.makedirs(os.path.join(p, "assets"))
+        shutil.copy(demo_logo, os.path.join(p, "assets", "logo.svg"))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1600x1200", "-frames:v", "1",
+                        os.path.join(p, "assets", "test.jpg")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x2280", "-frames:v", "1",
+                        os.path.join(p, "assets", "screen.png")], check=True)
+        open(os.path.join(p, "assets", "ilustrasi.svg"), "w").write(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M20 270H380" stroke="var(--line)"/><rect x="70" y="110" width="150" height="160" rx="8"/><path d="M50 120L145 40L240 120"/>'
+            '<rect x="125" y="190" width="42" height="80" fill="var(--accent)"/><path d="M310 270V170"/><circle cx="310" cy="130" r="46"/></svg>')
+        sb = {"meta": {"title": f"stress {fmt}", "format": fmt, "captions": caps, "theme": "light" if caps else "dark", "shape": "soft" if caps else "rounded", "logo": "assets/logo.svg",
+                       "fps": 30, "tts": {"provider": "mock"}}, "scenes": scenes_for(fmt, caps)}
+        json.dump(sb, open(os.path.join(p, "storyboard.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        ok = True
+        for cmd in ("validate", "audio", "lint"):
+            r = subprocess.run([sys.executable, build, cmd, p], capture_output=True, text=True)
+            tail = (r.stdout + r.stderr).strip().splitlines()
+            issues = [ln for ln in tail if ln.strip().startswith(("✗", "⚠"))]
+            if r.returncode or (cmd == "lint" and issues):
+                print(f"\n[{fmt}{' +subtitle' if caps else ''}] {cmd}:")
+                print("\n".join(issues or tail[-8:]))
+            if r.returncode:
+                ok = False
+                break
+        return fmt, caps, ok, len(sb["scenes"])
+
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(f, c) for f in ("landscape", "portrait") for c in (False, True)]
+    with ThreadPoolExecutor(min(4, max(1, (os.cpu_count() or 2)))) as ex:   # 4 proyek terpisah, aman paralel
+        results = list(ex.map(run, jobs))
     print("\nRINGKASAN STRESS TEST")
     for fmt, caps, ok, n in results:
         print(f"  {'✓' if ok else '✗'} {fmt:<9} {'subtitle' if caps else 'tanpa subtitle':<15} {n} scene")

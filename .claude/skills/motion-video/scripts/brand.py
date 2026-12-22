@@ -408,6 +408,32 @@ def complete(t, ev, dark):
     return t, notes
 
 
+def scan_shape(root):
+    """Bentuk sudut komponen: --radius/--radius-* (token) > border-radius & BorderRadius.circular yang paling sering.
+    -> ("sharp"|"soft"|"rounded", bukti) atau (None, None). Pil/lingkaran (≥ 40px, %, 9999) tidak dihitung."""
+    px = lambda n, u: float(n) * (16 if u in ("rem", "em") else 1)
+    token, freq = [], {}
+    for p in walk(root):
+        if not p.endswith((".css", ".scss", ".less", ".html", ".vue", ".svelte", ".dart", ".js", ".ts", ".jsx", ".tsx")) or os.path.getsize(p) > 600_000:
+            continue
+        rel = os.path.relpath(p, root)
+        text = open(p, encoding="utf-8", errors="ignore").read()
+        at = lambda m: f"{rel}:{text.count(chr(10), 0, m.start()) + 1}"
+        for m in re.finditer(r"--(radius|rounded|border-radius)(-(?:md|lg|card|base|default))?\s*:\s*([\d.]+)(px|rem|em)?\s*(?=[;}])", text):
+            token.append((0 if not m.group(2) else 1, px(m.group(3), m.group(4)), at(m)))
+        for m in re.finditer(r"(?:border-radius\s*:|borderRadius\s*:|BorderRadius\.circular\()\s*['\"]?([\d.]+)(px|rem|em)?(?=[;,'\")}\s])", text):
+            v = px(m.group(1), m.group(2))
+            if v < 40:
+                freq.setdefault(v, [0, at(m)])[0] += 1
+    if token:
+        _, v, ev = min(token)
+    elif freq:
+        v, (_, ev) = max(freq.items(), key=lambda kv: kv[1][0])
+    else:
+        return None, None
+    return ("sharp" if v <= 3 else "soft" if v <= 9 else "rounded"), f"{v:g}px @ {ev}"
+
+
 def analyze(root):
     F = scan(root)
     out = {"source": os.path.abspath(root), "themes": {}, "evidence": {}, "notes": [], "gradientsFlattened": F.gradients[:6]}
@@ -458,6 +484,7 @@ def analyze(root):
                 if not p.endswith(".woff") or wt not in files:
                     files.setdefault(wt, p)
     out["font"] = {"family": fam, "files": files, "evidence": [e for f, e in F.fonts if f == fam][:3]}
+    out["shape"], out["shapeEvidence"] = scan_shape(root)
     # logo: svg > png, 'logo' > 'icon', yang paling dangkal
     def score(p):
         b = os.path.basename(p).lower()
@@ -491,6 +518,7 @@ def report(o):
     f = o["font"]
     L.append(f"  font           : {f['family'] or '(tidak ditemukan → Motion Sans/Inter bawaan)'}"
              + (f"  file: {', '.join(f'{w}:{os.path.basename(p)}' for w, p in sorted(f['files'].items()))}" if f["files"] else ("  (tanpa file lokal)" if f["family"] else "")))
+    L.append(f"  bentuk sudut   : {o['shape'] + '  (' + o['shapeEvidence'] + ')' if o.get('shape') else '(tidak ditemukan → rounded)'}")
     L.append(f"  logo kandidat  : {', '.join(os.path.relpath(p, o['source']) for p in o['logos'][:4]) or '(tidak ada — minta ke user)'}")
     for n in o["notes"]:
         L.append(f"  ⚠ {n}")

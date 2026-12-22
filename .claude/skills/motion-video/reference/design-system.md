@@ -28,6 +28,7 @@ Tujuan: **simple, clean, rapi, bersih — tetap eye-catching.** Kesan "mahal" da
 - **60%** latar solid (`#0B1020` gelap / `#F5F7FC` terang) · **30%** kartu/teks/garis (permukaan solid `#141B30`, garis `#26304D`) · **10%** satu aksen (sorot kata, angka, ikon, progress, tombol/badge).
 - **Tanpa gradasi, glow, bayangan, blur, tekstur.** Tint aksen = campuran solid (`--tint`). Logo juga flat.
 - Maks. 1–2 kata disorot per judul. Merah lembut hanya untuk ✗ di `compare`.
+- `tone:"accent"` membalik warna satu scene menjadi bidang aksen penuh (tetap flat). Momen istimewa, bukan gaya harian.
 - Kontras teks ≥ 4.5:1 (lint font/kontras, QA manual untuk tema terang).
 
 ## Ritme visual tanpa gradasi
@@ -35,7 +36,7 @@ Karena tidak ada dekorasi, kualitas ditentukan oleh: (1) ukuran yang berani (jud
 
 ## Skala (token)
 - Teks: **30 · 34 · 40 · 48 · 64 · 76 · 112** (+ angka besar). Berat: **500 · 600 · 700**.
-- Spacing: kelipatan 8 (8, 16, 24, 32, 40, 48, 56, 64…). Radius 24/28/40.
+- Spacing: kelipatan 8 (8, 16, 24, 32, 40, 48, 56, 64…). Radius 24/28/40 × bentuk proyek user (`meta.shape`: rounded 1 · soft 0.5 · sharp 0.12).
 
 ## Gerak (satu kosakata)
 | Nama | Dipakai untuk | Durasi |
@@ -46,7 +47,11 @@ Karena tidak ada dekorasi, kualitas ditentukan oleh: (1) ukuran yang berani (jud
 | `word` | judul besar, per kata, stagger 70 ms | 0.7s |
 | `growx` | garis timeline, batang | 0.6–1.1s |
 | count-up | angka stat & bar | 1.1–1.3s |
-Scene: fade+geser 0.5s masuk, 0.4s keluar. Latar: glow bergerak sangat lambat (deterministik). Tidak ada goyang, blur masuk, atau efek *pencar*.
+| goresan | ikon besar & ilustrasi `draw` menggambar dirinya | 0.8–2.4s |
+| stabilo/garis | `mark`, `evidence` | 0.2–0.5s |
+| kamera | hanya di dalam bingkai `demo` | 0.9s, masuk-keluar halus |
+Transisi (0.55s) punya arti: `wipe` babak baru · `push` topik baru · `fade` lanjutan. Masuk halus, keluar lebih cepat.
+**Teks tidak pernah ikut zoom/goyang.** Yang hidup terus hanya elemen kecil: titik di `flow`, orbit judul, zoom pelan foto.
 
 ## Ritme untuk video panjang
 - Setiap 2–4 scene isi, sisipkan scene "napas" (`section`, `quote`, `stats`).
@@ -55,7 +60,7 @@ Scene: fade+geser 0.5s masuk, 0.4s keluar. Latar: glow bergerak sangat lambat (d
 - Gunakan ikon yang **bermakna** (bukan dekorasi); jika ragu pakai `check`/`sparkles`.
 
 ## Hal yang dilarang
-Gradien/glow/bayangan · teks <30px · gambar di luar `split` · aksen kedua · animasi tanpa cue · posisi manual · menurunkan batas karakter untuk "memuat" teks · mematikan lint.
+Gradien/glow/bayangan · teks <30px · gambar di luar `split`/`demo`/`reveal` · aksen kedua · animasi tanpa cue · posisi manual · menurunkan batas karakter untuk "memuat" teks · mematikan lint.
 
 ## Auto-fit (bila isi padat)
 Runtime mengukur tiap scene setelah font termuat. Bila ada teks/blok keluar zona aman, headline melebihi batas baris, atau kata terbelah:

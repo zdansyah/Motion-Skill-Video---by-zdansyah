@@ -1,0 +1,1 @@
+Layar aplikasi ditunjukkan dengan `demo` (atau `split` phone), koordinat langkah pas di elemen yang diucapkan (dicek lewat `grid` + `stills --at`). Perubahan 45 → 5 menit divisualkan (`bignum` dengan `from`/`compare`, atau setara), bukan hanya ditulis di kartu.

@@ -225,6 +225,11 @@ def cmd_brand(a):
         meta["font"] = {"family": fam, "files": rel}
     else:
         meta.pop("font", None)
+    # bentuk sudut komponen (radius) ikut proyek user
+    if o.get("shape"):
+        meta["shape"] = o["shape"]
+    else:
+        meta.pop("shape", None)
     json.dump(sb, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     json.dump(o, open(os.path.join(a.project, "brand.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     say(BR.report(o))
@@ -352,13 +357,18 @@ def cmd_audio(a):
                 if "at" not in S.get(k, {}):
                     S.setdefault(k, {})["at"] = round(sp["lead"] + adur * f, 3)
         # pemeriksaan urutan & kedekatan dengan akhir scene
-        ats = [(it.get("at"), j + 1) for j, it in enumerate(S.get("items") or []) if isinstance(it, dict)]
+        ats = [(it.get("at"), j + 1) for key in ("items", "lines", "steps", "points") for j, it in enumerate(S.get(key) or []) if isinstance(it, dict)]
         for (x, jx), (y, jy) in zip(ats, ats[1:]):
             if x is not None and y is not None and y < x - 0.01:
                 print(f"  ⚠ [{sc['id']}] item {jy} muncul SEBELUM item {jx} — urutan cue terbalik", flush=True)
         late = [x for x, _ in ats if x is not None and x > dur - 0.9]
         if late:
             print(f"  ⚠ [{sc['id']}] ada cue di {max(late):.2f}s, terlalu dekat akhir scene ({dur:.2f}s)", flush=True)
+        first = {"statement": lambda: (S.get("lines") or [{}])[0].get("at", 0.3), "quote": lambda: S.get("textAt", 0.3),
+                 "bignum": lambda: 0 if S.get("from") is not None else S.get("valueAt", 0.4)}.get(S["layout"])
+        if first and first() > 2.5:
+            print(f"  ⚠ [{sc['id']}] layar kosong {first():.1f}s di awal — pindahkan cue pertama lebih awal"
+                  + (" atau isi `from` (angka awal, mis. angka lama) agar tampil dulu" if S["layout"] == "bignum" else ""), flush=True)
         if tokens:  # layar statis terlalu lama = penonton bosan
             ev = sorted([sp["lead"]] + [v for v in ctime.values()] + [sp["lead"] + adur])
             gap = max((y - x for x, y in zip(ev, ev[1:])), default=0)
@@ -460,10 +470,24 @@ def cmd_lint(a):
     node(["lint", a.project])
 
 
+def cmd_grid(a):
+    """Tempel kisi 0–1 di atas screenshot → baca x,y,w,h untuk `demo.steps` tanpa menebak. Pakai: grid <gambar>"""
+    if not os.path.isfile(a.project):
+        sys.exit("pakai: build.py grid <file-screenshot>")
+    out = os.path.splitext(a.project)[0] + ".grid.png"
+    font = os.path.join(HERE, "..", "player", "fonts", "Inter-Bold.otf")
+    vf = ["scale=1600:-2", "drawgrid=w=iw/20:h=ih/20:t=1:c=red@0.35", "drawgrid=w=iw/10:h=ih/10:t=3:c=red@0.8"]
+    for k in range(10):
+        for pos in (f"x=w*{k/10}+6:y=4", f"x=6:y=h*{k/10}+4"):
+            vf.append(f"drawtext=fontfile='{font}':text='{k/10:.1f}':fontsize=26:fontcolor=white:box=1:boxcolor=red:boxborderw=4:{pos}")
+    sh(["ffmpeg", "-y", "-v", "error", "-i", a.project, "-vf", ",".join(vf), "-frames:v", "1", out])
+    say(f"kisi → {out}  (garis tebal = 0.1, tipis = 0.05). Read gambar ini, lalu isi x,y,w,h. Hapus setelah dipakai.")
+
+
 def cmd_stills(a):
     """Screenshot tiap scene (saat semua elemen sudah muncul) + contact sheet 6 scene/halaman."""
     need_timeline(a)
-    node(["stills", a.project])
+    node(["stills", a.project] + (["--at", a.at] if a.at else []))
     d = os.path.join(a.project, "build", "stills")
     files = sorted(f for f in os.listdir(d) if f.endswith(".png") and f[:3].isdigit())
     for old in os.listdir(d):
@@ -530,7 +554,7 @@ def cmd_serve(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "brand", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve"])
+    ap.add_argument("cmd", choices=["doctor", "plan", "script", "init", "brand", "validate", "audio", "lint", "stills", "preview", "render", "all", "serve", "grid"])
     ap.add_argument("project")
     ap.add_argument("--provider", help="override meta.tts.provider (edge|files|espeak|mock)")
     ap.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
@@ -539,10 +563,11 @@ def main():
     ap.add_argument("--from", dest="src", help="brand/init: folder kode proyek user (sumber warna, tema, font, logo)")
     ap.add_argument("--no-download", action="store_true", help="brand: jangan unduh font Google")
     ap.add_argument("--elevenlabs", action="store_true", help="script: sisipkan tag <break> tiap kalimat")
+    ap.add_argument("--at", help="stills: detik (12.4,13.0) atau id scene — lihat tengah animasi/transisi")
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
     {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "brand": cmd_brand, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,
-     "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve}[a.cmd](a)
+     "preview": lambda x: cmd_render(x, True), "render": cmd_render, "all": cmd_all, "serve": cmd_serve, "grid": cmd_grid}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "title": "Contoh Cerita - Kasirku", "format": "landscape", "captions": false, "theme": "light", "shape": "soft", "lang": "id-ID", "fps": 30,
+    "brand": "Kasirku", "brandSource": "contoh fiktif",
+    "palette": { "light": { "bg": "#F6F8F7", "surface": "#FFFFFF", "surface2": "#E6EDE9", "line": "#D5DFDA", "text": "#13231C", "muted": "#52665C", "accent": "#1F7A5A" } },
+    "tts": { "provider": "edge", "voice": "id-ID-GadisNeural" }
+  },
+  "scenes": [
+    { "id": "hook", "layout": "statement", "tone": "accent", "chrome": false,
+      "narration": "[[a]] Warungnya ramai. [[b]] Pembelinya banyak. [[c]] Tapi uangnya ke mana?",
+      "lines": [ { "text": "Warungnya ramai", "cue": "a" }, { "text": "Pembelinya banyak", "cue": "b" }, { "text": "Uangnya ke mana?", "cue": "c" } ] },
+    { "id": "masalah", "layout": "pictogram", "chapter": "Masalah", "headline": "Kebanyakan masih mencatat di buku", "icon": "home",
+      "narration": "Coba bayangkan sepuluh warung di sekitar kita. [[n]] Tujuh di antaranya masih mencatat penjualan di buku tulis, atau tidak mencatat sama sekali.",
+      "value": 7, "total": 10, "valueCue": "n", "label": "warung masih mencatat manual", "source": "angka ilustrasi untuk contoh video" },
+    { "id": "sebelum-sesudah", "layout": "reveal", "chapter": "Masalah", "headline": "Catatan yang sama, *terbaca* sekali lihat", "mark": "underline", "markCue": "m",
+      "narration": "Catatan seperti ini sulit dibaca, bahkan oleh yang menulisnya. [[s]] Sekarang bandingkan dengan laporan otomatis. Isinya sama, tapi langsung [[m]] terbaca dalam sekali lihat.",
+      "before": { "src": "assets/sebelum.png", "label": "Buku tulis" }, "after": { "src": "assets/sesudah.png", "label": "Laporan otomatis", "cue": "s" } },
+    { "id": "alur", "layout": "flow", "chapter": "Cara kerja", "headline": "Empat langkah, satu alur",
+      "narration": "Cara kerjanya sederhana. [[p]] Pilih barang yang dibeli. [[b]] Terima pembayaran, tunai atau transfer. [[s]] Stok berkurang dengan sendirinya. [[l]] Dan laporan hari itu langsung jadi.",
+      "items": [ { "icon": "cart", "title": "Pilih barang", "text": "Ketuk dari daftar", "cue": "p" }, { "icon": "wallet", "title": "Bayar", "text": "Tunai atau transfer", "cue": "b" }, { "icon": "layers", "title": "Stok berkurang", "text": "Tanpa dihitung ulang", "cue": "s" }, { "icon": "chart", "title": "Laporan jadi", "text": "Setiap hari", "cue": "l" } ] },
+    { "id": "demo", "layout": "demo", "chapter": "Cara kerja", "headline": "Begini di layar kasir", "frame": "browser", "src": "assets/kasir.png", "url": "kasirku.example", "wideCue": "w",
+      "narration": "Mari kita lihat layarnya. [[a]] Ketuk barang yang dibeli, dan barang itu masuk ke pesanan. [[b]] Totalnya dihitung otomatis, jadi tidak ada lagi salah jumlah. [[c]] Lalu tekan bayar, selesai. [[w]] Semua itu terjadi di satu layar yang sama.",
+      "steps": [ { "label": "Ketuk barang", "x": 0.181, "y": 0.264, "w": 0.152, "h": 0.204, "cue": "a" }, { "label": "Total dihitung otomatis", "click": false, "x": 0.689, "y": 0.497, "w": 0.267, "h": 0.046, "cue": "b" }, { "label": "Tekan Bayar, selesai", "x": 0.689, "y": 0.567, "w": 0.267, "h": 0.086, "cue": "c" } ] },
+    { "id": "tren", "layout": "chart", "chapter": "Hasil", "headline": "Omzet lebih mudah diikuti", "suffix": " jt", "decimals": 1, "source": "data ilustrasi untuk contoh video",
+      "narration": "Setelah enam bulan, polanya mulai kelihatan. [[a]] Januari delapan koma dua juta. [[c]] Maret sempat turun, dan pemiliknya langsung tahu. [[f]] Juni, omzetnya sudah empat belas juta.",
+      "points": [ { "label": "Jan", "value": 8.2, "cue": "a" }, { "label": "Feb", "value": 9.1 }, { "label": "Mar", "value": 7.6, "cue": "c" }, { "label": "Apr", "value": 10.4 }, { "label": "Mei", "value": 12.3 }, { "label": "Jun", "value": 14, "cue": "f" } ] },
+    { "id": "hemat", "layout": "bignum", "chapter": "Hasil", "eyebrow": "Waktu tutup buku", "value": 5, "from": 45, "suffix": " menit", "valueCue": "v", "label": "cukup untuk *menutup buku* setiap malam", "short": "Dengan aplikasi", "source": "data ilustrasi untuk contoh video",
+      "narration": "Dulu, tutup buku bisa empat puluh lima menit setiap malam. Sekarang, cukup [[v]] lima menit saja. [[c]] Bedanya sejauh ini.",
+      "compare": { "label": "Dengan buku tulis", "value": 45, "cue": "c" } },
+    { "id": "bukti", "layout": "evidence", "chapter": "Hasil", "headline": "Kata *pemilik* warung", "mark": "marker", "markCue": "m0", "lede": "Contoh tampilan kutipan atau artikel sebagai bukti.",
+      "narration": "Seperti yang ditulis seorang [[m0]] pemilik warung di catatan hariannya. [[d]] Ia bilang, [[m]] sekarang saya tahu barang mana yang benar benar laku. Itu yang mengubah cara ia belanja stok.",
+      "doc": { "publisher": "Catatan pemilik warung", "date": "Contoh", "title": "Belanja stok jadi lebih tenang", "excerpt": "Dulu saya menebak. *Sekarang saya tahu barang mana yang benar-benar laku*, jadi belanja tidak berlebihan.", "cue": "d", "markCue": "m" } },
+    { "id": "gambar", "layout": "split", "chapter": "Hasil", "headline": "Warung kecil, *catatan rapi*", "lede": "Pemilik fokus melayani, bukan menghitung.",
+      "narration": "Pada akhirnya, [[v]] warungnya tetap sama. [[t]] Yang berubah, pemiliknya bisa fokus melayani pembeli.",
+      "items": [ { "icon": "heart", "text": "Lebih banyak waktu untuk pembeli", "cue": "t" } ], "visual": { "type": "draw", "src": "assets/warung.svg", "cue": "v" } },
+    { "id": "penutup", "layout": "outro", "title": "Sekarang *ketahuan* ke mana uangnya", "icon": "wallet", "subtitle": "Coba Kasirku gratis hari ini.", "subtitleCue": "s",
+      "narration": "Jadi, uangnya ke mana? Sekarang ketahuan. [[s]] Coba gratis hari ini." }
+  ]
+}

@@ -1,0 +1,1 @@
+Buatkan video landscape 60 detik, tanpa subtitle, tema terang, warna aksen #1F7A5A, tentang aplikasi kasir untuk warung. Saya lampirkan screenshot layar kasir (assets/kasir.png). Dulu tutup buku 45 menit, sekarang 5 menit (data saya sendiri).

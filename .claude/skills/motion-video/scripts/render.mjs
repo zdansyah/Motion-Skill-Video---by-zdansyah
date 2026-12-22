@@ -75,7 +75,14 @@ try {
   } else if (mode === 'stills') {
     const dir = path.join(project, 'build', 'stills'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const page = await openPage(browser, port, 0.5);
-    const times = await page.evaluate('window.settleTimes()');
+    let times = await page.evaluate('window.settleTimes()');
+    if (opt('--at', false)) {  // detik (12.4,13) atau id scene (demo → 0,2 dtk pertama + 5 titik sepanjang scene)
+      times = String(opt('--at')).split(',').flatMap(x => {
+        if (/^[\d.]+$/.test(x)) return [{ id: `${(+x).toFixed(2)}s`, t: Math.min(+x, TL.total - 0.01) }];
+        const s = TL.scenes.find(k => k.id === x); if (!s) { console.error(`scene '${x}' tidak ada`); process.exit(1); }
+        return [0.2 / s.duration, 0.2, 0.4, 0.6, 0.8, 0.97].map(p => ({ id: `${x}_${(p * s.duration).toFixed(1)}s`, t: s.start + p * s.duration }));
+      });
+    }
     for (const [i, s] of times.entries()) {
       await page.evaluate(t => window.seek(t), s.t);
       await page.screenshot({ path: path.join(dir, `${String(i).padStart(3, '0')}_${s.id}.png`), animations: 'allow' });

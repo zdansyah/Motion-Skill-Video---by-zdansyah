@@ -33,8 +33,13 @@ Contoh portrait (TikTok/Reels, 11 scene): [`examples/demo-portrait`](.claude/ski
 - `lint` di browser menolak: teks bertumpuk, kata terbelah, teks terpotong/keluar zona aman, ikon/gambar/badge menimpa teks, jarak antar item tidak sama, item tidak sejajar, tabrakan saat animasi, subtitle menutupi konten, gradasi/bayangan.
 - Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × subtitle on/off).
 
+## Layout bercerita
+Selain 11 layout dasar: `statement` (tipografi bertahap), `bignum` (angka raksasa), `chart` (garis tren), `pictogram` ("7 dari 10"), `flow` (alur ikon), `evidence` (bukti berstabilo), `demo` (kamera + kursor di atas screenshot), `reveal` (sebelum/sesudah), dan ilustrasi garis yang menggambar dirinya. Contoh: [`examples/story`](.claude/skills/motion-video/examples/story/storyboard.json).
+
+Panduan cerita: [`reference/storytelling.md`](.claude/skills/motion-video/reference/storytelling.md). Ide yang diambil (dan yang ditolak) dari `vox-explainer-skill`, `claude-drawing-skill`, dan `bang-motion` (semuanya MIT): [`reference/lessons-from-video-skills.md`](.claude/skills/motion-video/reference/lessons-from-video-skills.md).
+
 ## Warna & tema ikut proyek Anda
 ```bash
 python3 .claude/skills/motion-video/scripts/build.py init video-saya --from ../website-saya
 ```
-Skill membaca warna (CSS variables, Tailwind, shadcn, Flutter, Android), tema terang/gelap, font, dan logo dari kode Anda — tidak dikarang. Bila proyek punya dua tema, AI wajib bertanya: video **dark** atau **light**?
+Skill membaca warna (CSS variables, Tailwind, shadcn, Flutter, Android), tema terang/gelap, font, bentuk sudut, dan logo dari kode Anda — tidak dikarang. Bila proyek punya dua tema, AI wajib bertanya: video **dark** atau **light**?
