@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "title": "Album keluarga yang mudah dicari",
+    "format": "landscape",
+    "lang": "id-ID",
+    "theme": "light",
+    "accent": "#0F6E5C",
+    "brand": "Album Rapi",
+    "captions": false,
+    "sfx": true,
+    "mustShow": ["satu folder", "tahun", "tercecer"],
+    "tts": { "provider": "edge", "voice": "id-ID-ArdiNeural" }
+  },
+  "scenes": [
+    {
+      "id": "buka", "layout": "statement", "icon": "image",
+      "narration": "Banyak orang mengira [[a]] foto keluarganya hilang. [[x]] Padahal tidak. [[b]] Fotonya cuma tercecer.",
+      "lines": [
+        { "text": "Fotonya hilang", "cue": "a", "strikeCue": "x" },
+        { "text": "Fotonya *tercecer*", "cue": "b" }
+      ]
+    },
+    {
+      "id": "kumpul", "layout": "hub", "chapter": "Kumpulkan",
+      "narration": "Coba ingat. [[a]] Ada di ponsel lama, [[b]] di grup keluarga, [[c]] di laptop, [[d]] dan di kartu memori. Langkah pertama: kumpulkan semuanya di [[h]] satu folder.",
+      "headline": "Kumpulkan dulu ke *satu tempat*",
+      "hub": { "label": "Satu folder", "cue": "h", "icon": "bookmark" },
+      "items": [
+        { "icon": "phone", "title": "Ponsel lama", "cue": "a" },
+        { "icon": "message", "title": "Grup keluarga", "cue": "b" },
+        { "icon": "database", "title": "Laptop", "cue": "c" },
+        { "icon": "cpu", "title": "Kartu memori", "cue": "d" }
+      ]
+    },
+    {
+      "id": "nama", "layout": "steps", "chapter": "Beri nama",
+      "narration": "Lalu beri nama. [[a]] Tahun dulu, supaya urut sendiri. [[b]] Lalu acaranya. [[c]] Terakhir, tempatnya.",
+      "headline": "Nama folder dengan *pola tetap*",
+      "items": [
+        { "title": "Tahun", "text": "Supaya urut dengan sendirinya", "cue": "a" },
+        { "title": "Acara", "text": "Lebaran, wisuda, ulang tahun", "cue": "b" },
+        { "title": "Tempat", "text": "Kota atau rumah siapa", "cue": "c" }
+      ]
+    },
+    {
+      "id": "cari", "layout": "search", "chapter": "Cari",
+      "narration": "Sekarang saat mencari, cukup ketik [[q]] lebaran, [[r]] dan hanya foto Lebaran yang tersisa. [[m]] Tidak perlu menggulir layar satu per satu.",
+      "headline": "Ketik satu kata, *langsung ketemu*",
+      "mark": "underline", "markCue": "m", "query": "lebaran", "queryCue": "q", "resultCue": "r", "match": [2, 4],
+      "placeholder": "Cari folder",
+      "source": "data contoh",
+      "items": [
+        { "icon": "award", "title": "2018 Wisuda Rani", "text": "Bandung" },
+        { "icon": "home", "title": "2019 Lebaran", "text": "Rumah nenek, Solo" },
+        { "icon": "gift", "title": "2021 Ulang tahun Ayah", "text": "Di rumah" },
+        { "icon": "home", "title": "2023 Lebaran", "text": "Semarang" }
+      ]
+    },
+    {
+      "id": "guna", "layout": "swap",
+      "narration": "Begitu rapi, fotonya siap dipakai. [[a]] Untuk album cetak, [[b]] video kenangan, [[c]] atau hadiah ulang tahun.",
+      "before": "Siap jadi",
+      "after": "kapan saja.",
+      "items": [
+        { "icon": "book", "text": "Album cetak", "cue": "a" },
+        { "icon": "video", "text": "Video kenangan", "cue": "b" },
+        { "icon": "gift", "text": "Hadiah", "cue": "c" }
+      ]
+    },
+    {
+      "id": "tutup", "layout": "outro", "icon": "heart",
+      "narration": "Mulai malam ini, [[a]] dari satu folder saja.",
+      "title": "Mulai dari *satu folder*",
+      "subtitle": "Yang tercecer jadi mudah ditemukan lagi.",
+      "items": [ { "icon": "clock", "text": "Malam ini", "cue": "a" } ]
+    }
+  ]
+}

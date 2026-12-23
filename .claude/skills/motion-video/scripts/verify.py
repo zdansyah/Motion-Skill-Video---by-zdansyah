@@ -19,7 +19,7 @@ import sys
 project = os.path.abspath(sys.argv[1])
 video = sys.argv[2] if len(sys.argv) > 2 else None
 if not video:
-    c = [f for f in glob.glob(os.path.join(project, "out", "*.mp4")) if not f.endswith("preview.mp4")]
+    c = [f for f in glob.glob(os.path.join(project, "out", "*.mp4")) if not f.endswith(("preview.mp4", ".tanpa-musik.mp4"))]
     video = c[0] if c else None
 tl = json.load(open(os.path.join(project, "build", "timeline.json")))
 fps, total = tl["fps"], tl["total"]
@@ -52,8 +52,10 @@ if video and os.path.exists(video):
     dv, da = float(v["duration"]), float(a["duration"])
     res(abs(dv - da) <= 1 / fps + 0.02, "durasi video = durasi audio", f"video {dv:.3f}s, audio {da:.3f}s, selisih {abs(dv-da)*1000:.0f} ms")
     res(abs(dv - total) <= 1 / fps + 0.02, "durasi = total timeline", f"{total:.3f}s")
+elif video:
+    res(False, "file video ada", video)
 else:
-    print("  (video final tidak ditemukan — hanya audit audio)")
+    print("  (video final belum ada — hanya audit audio)")
 
 # ---- sync audit pada voice.wav (sebelum musik)
 voice = os.path.join(project, "build", "voice.wav")
@@ -97,6 +99,39 @@ for b in bad:
 res(not leaks, "lead-in tiap scene hening (tidak ada suara bocor)")
 for b in leaks:
     print("      ", b)
+
+# ---- suara DI DALAM MP4 vs voice.wav: encoder/penggabungan bisa menggeser seluruh trek suara; diukur di awal, tengah, akhir
+if video and os.path.exists(video):
+    SRX, K = 4000, int(0.12 * 4000)
+
+    def mono(path, t, d):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-af", f"aresample={SRX},atrim=start={t:.5f}:duration={d:.5f}", "-f", "s16le", "-ac", "1", "-"], capture_output=True).stdout
+        x = array.array("h")
+        x.frombytes(r[: len(r) // 2 * 2])
+        return x
+    talk = [s for s in tl["scenes"] if s.get("words")]
+    got = []
+    for sc in ([talk[0], talk[len(talk) // 2], talk[-1]] if len(talk) > 2 else talk):
+        t0 = max(0.15, sc["start"] + sc["words"][0]["s"] - 0.1)
+        ref, mix = mono(voice, t0, 1.4), mono(video, t0 - 0.12, 1.64)
+        n = min(len(ref), len(mix) - 2 * K)
+        if n < SRX // 2:
+            continue
+        ref = ref[:n]
+        er, best = sum(x * x for x in ref) or 1, (-2, 0)
+        em = sum(x * x for x in mix[:n])
+        for lag in range(2 * K + 1):
+            c = sum(map(lambda p, q: p * q, ref, mix[lag:lag + n])) / ((er * (em or 1)) ** 0.5)
+            best = max(best, (c, lag))
+            if lag + n < len(mix):
+                em += mix[lag + n] ** 2 - mix[lag] ** 2
+        if best[0] > 0.3:
+            got.append((sc["start"], (best[1] - K) / SRX * 1000))
+    if got:
+        res(all(abs(ms) <= 1000 / fps for _, ms in got), "suara di dalam MP4 = jadwal animasi (awal/tengah/akhir)",
+            ", ".join(f"{t:.0f}s: {ms:+.0f} ms" for t, ms in got))
+    else:
+        print("    (geseran suara di MP4 tidak bisa diukur: musik/efek menutupi suara)")
 timings = {}
 for sc in tl["scenes"]:
     k = (sc.get("timing") or "-").split()[0]

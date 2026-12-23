@@ -34,9 +34,9 @@ Contoh portrait (TikTok/Reels, 11 scene): [`examples/demo-portrait`](.claude/ski
 - Uji ketahanan: `python3 .claude/skills/motion-video/scripts/stress.py /tmp/stress` (semua layout × teks maksimum × 2 format × subtitle on/off).
 
 ## Layout bercerita
-Selain 11 layout dasar: `statement` (tipografi bertahap), `bignum` (angka raksasa), `chart` (garis tren), `pictogram` ("7 dari 10"), `flow` (alur ikon), `evidence` (bukti berstabilo), `demo` (kamera + kursor di atas screenshot), `reveal` (sebelum/sesudah), dan ilustrasi garis yang menggambar dirinya. Contoh: [`examples/story`](.claude/skills/motion-video/examples/story/storyboard.json).
+Selain 11 layout dasar: `statement` (tipografi bertahap), `bignum` (angka raksasa), `chart` (garis tren), `pictogram` ("7 dari 10"), `flow` (alur ikon), `evidence` (bukti berstabilo), `demo` (kamera + kursor di atas screenshot), `reveal` (sebelum/sesudah), `swap` (kata berganti dalam satu kalimat), `search` (mengetik lalu tersaring), `hub` (banyak ke satu), dan ilustrasi garis yang menggambar dirinya. Contoh: [`examples/story`](.claude/skills/motion-video/examples/story/storyboard.json), [`examples/album`](.claude/skills/motion-video/examples/album/storyboard.json).
 
-Panduan cerita: [`reference/storytelling.md`](.claude/skills/motion-video/reference/storytelling.md). Ide yang diambil (dan yang ditolak) dari `vox-explainer-skill`, `claude-drawing-skill`, dan `bang-motion` (semuanya MIT): [`reference/lessons-from-video-skills.md`](.claude/skills/motion-video/reference/lessons-from-video-skills.md).
+Panduan cerita: [`reference/storytelling.md`](.claude/skills/motion-video/reference/storytelling.md). Ide yang diambil (dan yang ditolak) dari `vox-explainer-skill`, `claude-drawing-skill`, `bang-motion` (MIT), dan `video-shotcraft` (Apache-2.0): [`reference/lessons-from-video-skills.md`](.claude/skills/motion-video/reference/lessons-from-video-skills.md).
 
 ## Warna & tema ikut proyek Anda
 ```bash

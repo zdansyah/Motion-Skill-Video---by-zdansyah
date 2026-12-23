@@ -1,4 +1,4 @@
-/* Layout bercerita: statement, bignum, chart, pictogram, flow, evidence, demo, reveal.
+/* Layout bercerita: statement, bignum, chart, pictogram, flow, evidence, demo, reveal, swap, search, hub.
    Aturan sama dengan pustaka inti: posisi dari grid, flat, waktu dari cue, dan diperiksa lint. */
 'use strict';
 const easeIO = p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
@@ -13,11 +13,23 @@ L.statement = (S, d, root) => {
   const box = h('div', 'lines'), ls = d.lines || [], ats = ls.map((l, i) => A(l.at, 0.3 + i * 1.2));
   ls.forEach((l, i) => {
     const e = h('div', 'sl t blk'); words(S, e, l.text, ats[i], 0.06); box.appendChild(e);
+    if (typeof l.strikeAt === 'number') strike(S, e, l.strikeAt);
     // baris yang sudah lewat meredup, mata pindah ke baris yang sedang diucapkan
     if (i < ls.length - 1) S.ticks.push(t => e.style.setProperty('--past', clamp((t - ats[i + 1]) / 0.35).toFixed(3)));
   });
   w.appendChild(box); root.appendChild(w);
 };
+
+/* coret kalimat lama tepat saat dibantah ("bukan X, tapi Y"); satu garis per baris teks */
+function strike(S, el, at) {
+  const bars = [0, 1, 2].map(() => el.appendChild(h('i', 'stk'))), D = 0.45; S.lastEnd = Math.max(S.lastEnd, at + D);
+  S.ticks.push(t => {
+    const rows = []; for (const w of el.querySelectorAll('.w')) { const r = rows.find(x => Math.abs(x.y - w.offsetTop) < 8), a = w.offsetLeft, b = a + w.offsetWidth; r ? (r.b = b) : rows.push({ y: w.offsetTop, h: w.offsetHeight, a, b }); }
+    const p = clamp((t - at) / D) * rows.length;
+    bars.forEach((b, i) => { const r = rows[i]; b.style.display = r ? 'block' : 'none'; if (r) Object.assign(b.style, { left: r.a - 8 + 'px', top: r.y + r.h * 0.47 + 'px', width: (r.b - r.a + 16) * easeOut(clamp(p - i)) + 'px' }); });
+    el.style.setProperty('--struck', clamp((t - at) / D).toFixed(3));
+  });
+}
 
 /* ---------- bignum: satu angka raksasa + pembanding proporsional ---------- */
 L.bignum = (S, d, root) => {
@@ -209,5 +221,75 @@ L.reveal = (S, d, root) => {
   S.ticks.push(t => { // sapu hampir penuh dulu (hasil terlihat utuh), lalu berhenti di tengah untuk dibandingkan
     const u = t - at, x = 1 - lerp(0, 0.96, easeIO(clamp(u / 1))) + lerp(0, stop - 0.04, easeIO(clamp((u - 1.3) / 0.7)));
     i2.style.clipPath = `inset(0 0 0 ${x * 100}%)`; bar.style.left = x * 100 + '%'; bar.style.opacity = u > 0 ? 1 : 0;
+  });
+};
+
+/* ---------- swap: satu kalimat, satu kata yang berganti tepat saat diucapkan ---------- */
+L.swap = (S, d, root) => {
+  const w = h('div', 'l-swap'), items = d.items || [], ats = items.map((it, i) => (i ? A(it.at, 0.6 + i * 1.2) : Math.min(A(it.at, 0.6), 0.9))), D = 0.34; // kata pertama hadir sejak awal → kalimat tidak pernah bolong
+  if (d.eyebrow) { const e = h('div', 'eyebrow t', esc(d.eyebrow)); w.appendChild(e); R(S, e, 'fade', 0.1, 0.5); }
+  const a = h('div', 'swl t blk', rich(d.before)); w.appendChild(a); R(S, a, 'rise', 0.2, 0.6);
+  const slot = h('div', 'swp blk'), ws = items.map(it => slot.appendChild(h('div', 'sww', (it.icon ? icon(it.icon) : '') + `<span class="t">${esc(it.text)}</span>`)));
+  w.appendChild(slot); R(S, slot, 'rise', ats[0] - 0.1, 0.55);
+  if (d.after) { const b = h('div', 'swl t blk', rich(d.after)); w.appendChild(b); R(S, b, 'rise', A(d.afterAt, 0.45), 0.6); }
+  root.appendChild(w); S.lastEnd = Math.max(S.lastEnd, ats[ats.length - 1] + D);
+  S.ticks.push(t => {
+    let i = 0; ats.forEach((x, k) => { if (t >= x) i = k; });
+    const p = i ? easeIO(clamp((t - ats[i]) / D)) : 1, wd = ws.map(e => e.offsetWidth);
+    // kata lama naik dan kata baru menyusul dengan kemajuan yang SAMA → tidak pernah bersentuhan
+    ws.forEach((e, k) => { const on = k === i || (k === i - 1 && p < 1); e.style.opacity = on ? 1 : 0; e.style.transform = `translateY(${k === i ? 100 * (1 - p) : k === i - 1 ? -100 * p : 0}%)`; });
+    slot.style.width = lerp(i ? wd[i - 1] : wd[0], wd[i], p) + 'px';
+  });
+};
+
+/* ---------- search: mengetik kata kunci, daftar menyaring dirinya ---------- */
+L.search = (S, d, root) => {
+  const page = h('div', 'page'); head(S, d, page);
+  const body = h('div', 'body'), g = h('div', 'srch'), items = d.items || [], hit = new Set([].concat(d.match || 1).map(x => x - 1));
+  const q = [...String(d.query || '')], t0 = A(d.typeAt, 1.2), td = A(d.typeDur, q.length * 0.1), fa = A(d.filterAt, t0 + td + 0.37);
+  const box = h('div', 'sbox surface blk', `${icon('search')}<div class="sq"><span class="sqt t"></span><i class="caret"></i><span class="sqp t">${esc(d.placeholder || (/^en/i.test(M.lang || '') ? 'Search' : 'Cari'))}</span></div>`);
+  const tx = box.querySelector('.sqt'), car = box.querySelector('.caret'), ph = box.querySelector('.sqp');
+  g.appendChild(box); R(S, box, 'rise', 0.4, 0.6);
+  const list = h('div', 'srs'), rows = items.map((it, i) => {
+    const o = h('div', 'srw blk'), r = h('div', 'srr surface', `<div class="badge">${icon(it.icon || 'file')}</div><div class="tx"><div class="ct t">${esc(it.title)}</div>${it.text ? `<div class="cx t">${esc(it.text)}</div>` : ''}</div>`);
+    o.appendChild(r); list.appendChild(o); R(S, r, 'rise', 0.55 + i * 0.08, 0.5); return { o, r };
+  });
+  g.appendChild(list); body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
+  S.lastEnd = Math.max(S.lastEnd, fa + 1); S.checks = [Math.min(t0, fa) - 0.05];   // sebelum disaring = saat paling penuh → ikut diperiksa auto-fit & lint
+  const miss = rows.filter((_, i) => !hit.has(i));
+  S.ticks.push(t => {
+    const n = Math.floor(clamp((t - t0) / td) * q.length + 1e-6), typing = t >= t0 && t < t0 + td;
+    const s = q.slice(0, n).join(''); if (tx.textContent !== s) tx.textContent = s;
+    ph.style.display = n ? 'none' : ''; car.style.opacity = t < t0 - 0.4 || t > fa + 0.6 ? 0 : typing || Math.floor(t / 0.5) % 2 === 0 ? 1 : 0;
+    miss.forEach(({ o, r }, i) => {                              // pudar dulu, baru menutup: sisa daftar naik ke tempat aslinya
+      const a = fa + i * 0.05; o.style.opacity = 1 - clamp((t - a) / 0.22); const p = easeIO(clamp((t - a - 0.18) / 0.45));
+      o.style.height = p > 0 ? r.offsetHeight * (1 - p) + 'px' : ''; o.style.marginTop = p > 0 && o !== list.firstChild ? `calc(var(--g)*${(1 - p).toFixed(4)})` : ''; o.style.visibility = p >= 1 ? 'hidden' : '';
+    });
+    const first = rows.find((_, i) => hit.has(i)); if (first && first.o !== list.firstChild) { let p = 1; for (const m of miss) { if (m.o.compareDocumentPosition(first.o) & 4) p = Math.min(p, easeIO(clamp((t - fa - miss.indexOf(m) * 0.05 - 0.18) / 0.45))); } first.o.style.marginTop = `calc(var(--g)*${(1 - p).toFixed(4)})`; }
+    rows.forEach(({ r }, i) => { if (hit.has(i)) r.style.setProperty('--on', clamp((t - fa - 0.5) / 0.3).toFixed(3)); });
+  });
+};
+
+/* ---------- hub: banyak sumber → satu pusat (dir "in"), atau satu pusat → banyak tujuan ("out") ---------- */
+L.hub = (S, d, root) => {
+  const page = h('div', 'page'); head(S, d, page);
+  const body = h('div', 'body'), g = h('div', 'hub' + (d.dir === 'out' ? ' out' : '')), items = d.items || [], ats = items.map((it, i) => A(it.at, 1 + i)), c = d.hub || {};
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), list = h('div', 'hbl'); svg.setAttribute('class', 'hbs');
+  const cards = items.map((it, i) => { const e = h('div', 'hbi surface blk', `<div class="badge">${icon(it.icon || 'check')}</div><div class="ct t">${esc(it.title)}</div>`); list.appendChild(e); R(S, e, d.dir === 'out' ? 'right' : 'left', ats[i], 0.55); return e; });
+  const core = h('div', 'hbc blk', `<div class="hbn">${c.logo ? '' : icon(c.icon || 'layers')}</div><div class="hbt t">${esc(c.label || '')}</div>`), node = core.querySelector('.hbn');
+  if (c.logo) { node.classList.add('lg'); node.appendChild(loadImg(M.logo)); }
+  g.append(svg, list, core); body.appendChild(g); page.appendChild(body); sourceNote(S, d, page); root.appendChild(page);
+  R(S, node, 'pop', 0.4, 0.6); R(S, core.querySelector('.hbt'), 'fade', 0.6, 0.5); if (!c.logo) drawIcon(S, node, 0.6, 0.8); focusOn(S, cards, ats);
+  const LN = items.map(() => { const p = document.createElementNS(NS, 'path'), o = document.createElementNS(NS, 'circle'); p.setAttribute('pathLength', '1'); o.setAttribute('r', '11'); svg.append(p, o); return { p, o }; });
+  const last = A(c.at, Math.max(...ats) + 0.7); S.lastEnd = Math.max(S.lastEnd, last + 0.3);
+  S.ticks.push(t => {
+    const out = d.dir === 'out', hx = core.offsetLeft + node.offsetLeft + (out ? node.offsetWidth : 0), hy = core.offsetTop + node.offsetTop + node.offsetHeight / 2;
+    cards.forEach((e, i) => {
+      const ix = list.offsetLeft + e.offsetLeft + (out ? 0 : e.offsetWidth), iy = list.offsetTop + e.offsetTop + e.offsetHeight / 2, m = (ix + hx) / 2;
+      const { p, o } = LN[i], a = out ? [hx, hy, ix, iy] : [ix, iy, hx, hy]; p.setAttribute('d', `M${a[0]} ${a[1]}C${m} ${a[1]} ${m} ${a[3]} ${a[2]} ${a[3]}`);
+      const k = easeIO(clamp((t - ats[i] - (out ? -0.25 : 0.25)) / 0.5)); p.style.strokeDasharray = '1.02 1.02'; p.style.strokeDashoffset = 1.02 * (1 - k); p.style.opacity = k > 0 ? 1 : 0;
+      const u = t - ats[i] - 0.8, v = (u % 1.8) / 1.8, q = u > 0 ? p.getPointAtLength(p.getTotalLength() * v) : null; o.style.opacity = q ? Math.min(1, 6 * v, 6 * (1 - v)) : 0; if (q) { o.setAttribute('cx', q.x); o.setAttribute('cy', q.y); }
+    });
+    const z = clamp((t - last) / 0.5); node.style.scale = 1 + 0.07 * Math.sin(Math.PI * z);   // pusat berdenyut sekali: saat namanya diucapkan (hub.cue), atau setelah semua tersambung
   });
 };

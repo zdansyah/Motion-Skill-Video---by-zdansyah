@@ -8,14 +8,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ICONS = set(json.load(open(os.path.join(HERE, "..", "player", "icons.json"))).keys())
 
 LAYOUTS = ["title", "section", "bullets", "steps", "stats", "split", "compare", "quote", "timeline", "bars", "outro",
-           "statement", "bignum", "chart", "pictogram", "flow", "evidence", "demo", "reveal"]
+           "statement", "bignum", "chart", "pictogram", "flow", "evidence", "demo", "reveal", "swap", "search", "hub"]
 TRANSITIONS = ("fade", "push", "wipe", "cut")
 CARDY = {"bullets", "steps", "compare", "stats"}          # layout "kartu berteks": kebanyakan → terasa slide
 TONED = {"section", "statement", "bignum"}               # hanya ini yang boleh berlatar aksen penuh
 
 # batas karakter supaya teks selalu muat di grid (lint browser tetap jadi hakim terakhir)
 HEADLINE_MAX = {"steps": 64, "stats": 64, "compare": 64, "timeline": 64, "bars": 64, "bullets": 44, "split": 44,
-                "chart": 64, "pictogram": 64, "flow": 64, "evidence": 44, "demo": 64, "reveal": 64}
+                "chart": 64, "pictogram": 64, "flow": 64, "evidence": 44, "demo": 64, "reveal": 64, "search": 64, "hub": 64}
 BY_N = {  # (title_max, text_max) berdasarkan jumlah item
     "steps": {2: (40, 120), 3: (30, 90), 4: (24, 60)},
     "timeline": {3: (30, 90), 4: (24, 60), 5: (18, 44)},
@@ -24,7 +24,8 @@ BY_N = {  # (title_max, text_max) berdasarkan jumlah item
 VALUE_MAX = {1: 10, 2: 7, 3: 6}
 # kata terpanjang yang muat utuh di judul kolom sempit (landscape); lebih panjang → kata terbelah dua baris
 WORD_MAX = {"steps": {4: 13}, "timeline": {4: 16, 5: 13}, "flow": {4: 15, 5: 12}}
-COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "flow": (2, 5)}
+COUNT = {"bullets": (2, 4), "steps": (2, 4), "stats": (1, 3), "timeline": (3, 5), "bars": (2, 6), "split": (0, 4), "outro": (0, 3), "flow": (2, 5), "swap": (2, 5), "search": (3, 4), "hub": (3, 5)}
+SWAP_MAX = {"landscape": (28, 20), "portrait": (30, 13)}   # (kalimat, kata yang berganti)
 
 
 def shown_value(it, lang="id"):
@@ -131,6 +132,51 @@ def validate_story(sc, lay, meta, P, project, E, W):
             t = str(x.get("text", "")).replace("*", "")
             if not t or len(t) > mx:
                 E(f"line {j+1}: {len(t)} karakter (1–{mx}). Ini teks raksasa — pecah jadi frasa pendek")
+    if lay == "swap":
+        lm, wm = SWAP_MAX["portrait" if P else "landscape"]
+        for k, must in (("before", True), ("after", False)):
+            n = len(str(sc.get(k) or "").replace("*", ""))
+            if (must and not n) or n > lm:
+                E(f"swap.{k}: {n} karakter ({'wajib, ' if must else ''}maks {lm}) — bagian kalimat yang tetap, mis. \"Cocok untuk\"")
+        for j, x in enumerate(sc.get("items") or []):
+            n = len(str(x.get("text") or ""))
+            if not n or n > wm - (2 if P and x.get("icon") else 0):
+                E(f"item {j+1}: text {n} karakter (1–{wm - (2 if P and x.get('icon') else 0)}). Satu–dua kata yang mengganti isi kalimat")
+    if lay == "search":
+        its = sc.get("items") or []
+        if not 2 <= L("query") <= (22 if P else 34):
+            E(f"search butuh `query` 2–{22 if P else 34} karakter (yang diketik)")
+        if L("placeholder") > (22 if P else 34):
+            E(f"placeholder > {22 if P else 34} karakter")
+        for j, x in enumerate(its):
+            if not x.get("title") or len(x["title"]) > (28 if P else 36) or len(x.get("text", "")) > (32 if P else 36):
+                E(f"item {j+1}: title wajib ≤ {28 if P else 36}, text ≤ {32 if P else 36} karakter")
+        m = sc.get("match", 1)
+        m = m if isinstance(m, list) else [m]
+        if not all(isinstance(x, int) and 1 <= x <= len(its) for x in m) or not 0 < len(set(m)) < max(2, len(its)):
+            E("match = nomor item yang tersisa setelah disaring (mulai 1; sebagian saja, bukan semua)")
+        elif sc.get("query"):  # hasil harus masuk akal: kata kunci benar-benar ada di item yang cocok saja
+            q = sc["query"].lower().split()
+            has = {j + 1 for j, x in enumerate(its) if any(w in f"{x.get('title', '')} {x.get('text', '')} {x.get('tags', '')}".lower() for w in q)}
+            if has != set(m):
+                W(f"kata \"{sc['query']}\" ada di item {sorted(has) or '-'} tapi match = {sorted(set(m))} — penonton melihat hasil yang tidak masuk akal. Samakan teksnya, atau isi `tags` bila cocoknya lewat makna")
+        if "queryCue" not in sc:
+            W("queryCue belum diisi — mulai mengetik sebaiknya saat kata kuncinya diucapkan")
+    if lay == "hub":
+        c = sc.get("hub") or {}
+        if not c.get("label") or len(c["label"]) > (18 if P else 26):
+            E(f"hub.label wajib, maks {18 if P else 26} karakter (nama pusatnya)")
+        elif max(map(len, re.findall(r"[^\s\-/]+", c["label"]))) > (11 if P else 16):
+            E(f"hub.label: kata terpanjang maks {11 if P else 16} huruf agar tidak terbelah")
+        if c.get("icon") and c["icon"] not in ICONS:
+            E(f"hub.icon '{c['icon']}' tidak ada")
+        if c.get("logo") and not meta.get("logo"):
+            E("hub.logo: meta.logo belum ada")
+        if sc.get("dir", "in") not in ("in", "out"):
+            E("dir: in (banyak → satu) | out (satu → banyak)")
+        for j, x in enumerate(sc.get("items") or []):
+            if not x.get("title") or len(x["title"]) > (22 if P else 28):
+                E(f"item {j+1}: title wajib, maks {22 if P else 28} karakter")
     if lay == "bignum":
         if not num(sc.get("value")):
             E("bignum butuh `value` (angka)")
@@ -239,9 +285,31 @@ def validate_flow(scenes, meta, W):
             W(f"tone accent dipakai di {len(ts)} dari {len(sec)} section — samakan semua section supaya tidak ada yang 'beda sendiri'")
         if len(toned) - len(ts) > 2 or len(toned) > max(2, n * 0.3):
             W(f"{len(toned)} scene berlatar aksen penuh — simpan untuk 1–2 momen istimewa (di luar section)")
+    seen = {}
+    for s in scenes:  # judul/tagline yang sama dua kali = tidak ada informasi baru (penutup boleh menggemakan pembuka)
+        t = re.sub(r"[^\w ]", "", str(s.get("headline") or s.get("title") or "")).strip().lower()
+        if t and t in seen and s.get("layout") != "outro":
+            W(f"[{s.get('id')}] judul sama persis dengan [{seen[t]}] — beri informasi baru, atau gabungkan")
+        seen.setdefault(t, s.get("id"))
     data = [s.get("id") for s in scenes if s.get("layout") in ("chart", "bars", "pictogram", "bignum") and "source" not in s]
     if data:
         W(f"data tanpa `source`: {', '.join(map(str, data))} — isi sumbernya, atau \"source\": false bila angka milik user sendiri. Jangan mengarang angka")
+
+
+def texts_of(node):
+    """Semua teks yang tampil/diucapkan di satu scene (tanpa penanda cue)."""
+    if isinstance(node, dict):
+        return " ".join(texts_of(v) for k, v in node.items() if k not in ("cue", "id", "layout", "src", "icon", "source") and not k.endswith("Cue"))
+    if isinstance(node, list):
+        return " ".join(texts_of(v) for v in node)
+    return CUE_RE.sub("", str(node)) if isinstance(node, (str, int, float)) and not isinstance(node, bool) else ""
+
+
+def coverage(scenes, must):
+    """`meta.mustShow`: hal yang wajib ada di video → [(butir, [id scene])]. "a|b" = salah satu ejaan."""
+    clean = lambda t: re.sub(r"\s+", " ", t.replace("*", "").lower())
+    pool = [(s.get("id"), clean(texts_of(s))) for s in scenes]
+    return [(m, [i for i, t in pool if any(a.strip() and a.strip().lower() in t for a in str(m).split("|"))]) for m in must]
 
 
 def validate(sb, project):
@@ -312,6 +380,13 @@ def validate(sb, project):
     for k in ("logo", "music"):
         if meta.get(k) and not os.path.exists(os.path.join(project, meta[k])):
             errs.append(f"meta.{k}: file tidak ditemukan: {meta[k]}")
+    must = meta.get("mustShow")
+    if must is not None and not (isinstance(must, list) and all(isinstance(x, str) and x.strip() for x in must)):
+        errs.append("meta.mustShow harus daftar teks, mis. [\"gratis ongkir\", \"garansi|bergaransi\"]")
+    elif must:
+        for m, ids in coverage(scenes, must):
+            if not ids:
+                errs.append(f"\"{m}\" wajib ada (meta.mustShow) tapi tidak diucapkan/ditampilkan di scene mana pun")
     seen = set()
     for i, sc in enumerate(scenes):
         sid = sc.get("id", f"#{i}")
@@ -454,7 +529,7 @@ def validate(sb, project):
         validate_story(sc, lay, meta, P, project, E, W)
         if len(str(sc.get("source") or "")) > (44 if P else 80):
             E(f"source > {44 if P else 80} karakter")
-        if sc.get("source") and lay in ("title", "outro", "section", "bullets", "split", "quote", "statement", "evidence", "reveal"):
+        if sc.get("source") and lay in ("title", "outro", "section", "bullets", "split", "quote", "statement", "evidence", "reveal", "swap"):
             W(f"`source` tidak ditampilkan di layout {lay} — evidence memakai doc.publisher; lainnya sebutkan di narasi/outro")
         if sc.get("transition") and sc["transition"] not in TRANSITIONS:
             E(f"transition: {' | '.join(TRANSITIONS)}")
@@ -481,7 +556,7 @@ def validate(sb, project):
         for name in cues:
             if name not in used:
                 W(f"marker [[{name}]] di narasi tidak dipakai elemen mana pun")
-        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "flow"):
+        if tokens and lay in ("bullets", "steps", "stats", "timeline", "bars", "outro", "split", "flow", "swap", "hub"):
             miss = [j + 1 for j, it in enumerate(items) if "cue" not in it]
             if miss:
                 W(f"item {miss} tanpa cue → waktunya ditebak rata. Tambahkan [[cue]] di narasi agar tepat dengan suara")

@@ -55,11 +55,22 @@ Tulis tiga kandidat, pilih satu, sebutkan alasannya dari **isi user** ("apa yang
 | menunjuk bagian layar / foto | `demo` |
 | bilang dulu begini, sekarang begitu | `reveal` (gambar) atau `compare` (teks) |
 | mengutip berita, dokumen, ulasan | `evidence` |
+| bilang "bukan begitu, tapi begini" | `statement` + `strikeCue` |
+| satu janji, beberapa sasaran ("cocok untuk…") | `swap` |
+| mencari, memilih, menyaring | `search` |
+| mengumpulkan, menghubungkan, membagikan | `hub` |
 | menyatakan satu gagasan kuat | `statement` / `quote` |
 | menceritakan benda, tempat, suasana | `split` foto, atau `split` `draw` (ilustrasi garis) |
 | menyebut beberapa hal setara | `bullets` (jalan terakhir, bukan pilihan pertama) |
 
 **Yang disebut wajib tampil.** Orang, tempat, produk, atau perusahaan yang diucapkan harus terlihat di scene itu (foto/logo dari user). Tidak punya fotonya → minta, atau pakai ikon/ilustrasi. Jangan membuat wajah orang nyata.
+
+## 5b. Irama dan energi
+- **Buka tenang, naik, tutup jelas.** Scene padat (`demo`, `hub`, `search`, `chart`) diselingi scene lega (`statement`, `swap`, `bignum`). Padat terus-menerus terasa bising, lega terus-menerus terasa kosong.
+- **Ragu soal kecepatan? Pilih yang lebih pelan.** Hampir semua revisi irama meminta lebih lambat, bukan lebih cepat.
+- **Info kunci mendapat diam.** Angka, nama, ajakan: setelah mendarat, biarkan ± 1 dtk tanpa gerakan baru.
+- **Satu teknik jadi bintang sekali.** `swap`, `search`, `reveal`, coretan: cukup sekali per video. Kali kedua terasa seperti templat.
+- Setiap scene harus menjawab "apa informasi barunya?". Tidak ada → gabungkan atau hapus.
 
 ## 6. Tes anti-slide
 Lihat contact sheet, jawab jujur:

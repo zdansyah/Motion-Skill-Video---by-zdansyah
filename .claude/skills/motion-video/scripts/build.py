@@ -268,6 +268,8 @@ def cmd_validate(a, quiet=False):
         sys.exit(f"validate: {len(errs)} error, {len(warns)} peringatan ({n} scene)")
     if not quiet:
         say(f"validate OK — {n} scene, {len(warns)} peringatan")
+        for m, ids in SB.coverage(sb["scenes"], sb["meta"].get("mustShow") or []):
+            say(f"  ✓ wajib tampil: \"{m}\" → {', '.join(ids)}")
     return sb
 
 
@@ -315,6 +317,28 @@ def fit_scene(sc, sp, fps, meta, audio, adur, words, tokens, b, i, errors):
     return audio, adur, words, frames, info
 
 
+HOLD_MIN, HOLD_BRAND, READ_CPS = 1.2, 1.2, 24.0   # dtk elemen terakhir tampil diam · dtk nama/ajakan setelah ucapan selesai · kecepatan baca
+
+
+def settle_need(sc, ctime, voice_end):
+    """Panjang minimum scene agar elemen terakhir sempat dibaca. -> (detik, alasan)"""
+    need, why = 0.0, ""
+    if sc.get("layout") in ("outro", "title") and voice_end:
+        need, why = voice_end + HOLD_BRAND * (1 if sc["layout"] == "outro" else 0.6), "nama/ajakan perlu tetap di layar setelah ucapan selesai"
+
+    def one(node, key, name):
+        nonlocal need, why
+        if name not in ctime:
+            return
+        own = {k: v for k, v in node.items() if k in ("title", "text", "label", "points", "excerpt")} if key == "at" else {"text": node.get(key[:-2], "")}
+        n = len(SB.texts_of(own).strip())
+        t = ctime[name] + max(HOLD_MIN, 0.4 + n / READ_CPS)
+        if t > need:
+            need, why = t, f"elemen [[{name}]] muncul di {ctime[name]:.1f}s dan butuh {t - ctime[name]:.1f}s untuk dibaca"
+    SB.walk_cues(copy.deepcopy(sc), one)
+    return need, why
+
+
 # ----------------------------------------------------------------- audio + timeline
 def cmd_audio(a):
     sb = cmd_validate(a, quiet=True)
@@ -357,9 +381,15 @@ def cmd_audio(a):
         else:
             audio = None
         audio, adur, words, fit_frames, fit = fit_scene(sc, sp, fps, meta, audio, adur, words, tokens, b, i, fit_errors)
+        ctime = {n: max(0.2, sp["lead"] + words[idx]["s"] - sp["cueLead"]) for n, idx in cues.items()}
         raw = sp["lead"] + adur + sp["tail"]
         if sc.get("hold"):
             raw = max(raw, sc["hold"])
+        need, why = settle_need(sc, ctime, sp["lead"] + adur)
+        if need > raw + 1 / fps and not sc.get("targetDuration"):  # yang baru muncul harus sempat terbaca sebelum scene berganti
+            add = min(need - raw, 2.0)
+            say(f"  + [{sc['id']}] jeda akhir ditambah {add:.1f}s — {why}")
+            raw += add
         frames = fit_frames if fit_frames else math.ceil(raw * fps - 1e-9)
         dur = frames / fps
         S = copy.deepcopy(sc)
@@ -367,12 +397,23 @@ def cmd_audio(a):
         S.update(start=round(t, 6), duration=round(dur, 6), frames=frames, lead=sp["lead"], audioDur=round(adur, 4),
                  words=[{"w": w["w"], "s": round(w["s"] + sp["lead"], 4), "e": round(w["e"] + sp["lead"], 4)} for w in words],
                  timing=timing, **({"target": fit["target"], "speed": fit["speed"]} if fit else {}))
-        ctime = {n: max(0.2, sp["lead"] + words[idx]["s"] - sp["cueLead"]) for n, idx in cues.items()}
+        if need > dur + 0.05:
+            say(f"  ⚠ [{sc['id']}] {why}, tetapi scene berakhir {need - dur:.1f}s terlalu cepat — majukan cue terakhir, ringkas teksnya, atau longgarkan targetDuration")
         S["cues"] = {n: round(v, 3) for n, v in ctime.items()}
 
         def setat(node, key, name):
             node[key] = round(ctime[name], 3)
         SB.walk_cues(S, setat)
+        if S["layout"] == "search":  # ketikan: secepat orang mengetik, selesai sebelum daftar tersaring; waktunya juga dipakai efek suara
+            n, t0 = len(S["query"]), S.pop("queryAt", sp["lead"] + 0.6)
+            td = min(max(n * 0.1, 0.5), 2.4)
+            fa = S.pop("resultAt", None)
+            fa = t0 + td + 0.37 if fa is None else max(fa, t0 + 0.9)
+            S.update(typeAt=round(t0, 3), typeDur=round(min(td, fa - t0 - 0.3), 3), filterAt=round(fa, 3))
+        if S["layout"] == "swap":
+            for (x, y) in zip(S.get("items") or [], (S.get("items") or [])[1:]):
+                if y.get("at", 9) - x.get("at", 0) < 0.6:
+                    say(f"  ⚠ [{sc['id']}] \"{x.get('text')}\" hanya tampil {y.get('at', 0) - x.get('at', 0):.1f}s sebelum berganti — beri jarak ≥ 0,6 dtk di narasi")
         # item tanpa cue: bagi rata sepanjang ucapan (peringatan sudah muncul di validate)
         for key in ("items",):
             its = S.get(key) or []
@@ -441,13 +482,14 @@ def cmd_audio(a):
     sfx_path = None
     if meta.get("sfx"):
         sfx_path = os.path.join(b, "sfx.wav")
-        n_ev = SFX.build(sfx_path, total, out, P["cueLead"])
-        say(f"sfx: {n_ev} efek (pop saat elemen muncul, whoosh saat ganti scene) tepat di waktu visual")
-    if not meta.get("music") and not sfx_path:
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
-    else:
+        n_ev = SFX.build(sfx_path, total, out, meta.get("transitions"))
+        say(f"sfx: {n_ev} efek (pop elemen, klik kursor, ketikan, whoosh saat layar bergeser) tepat di waktu visual")
+
+    def master(dst, music):
+        if not music and not sfx_path:
+            return sh(["ffmpeg", "-y", "-v", "error", "-i", voice, "-af", af, "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", dst])
         cmd, fc, mixl, k = ["ffmpeg", "-y", "-v", "error", "-i", voice], "", ["[v]"], 1
-        if meta.get("music"):
+        if music:
             mv = float(meta.get("musicVolume", 0.14))
             fade = f"afade=t=in:d=2,afade=t=out:st={max(0,total-3):.3f}:d=3"
             cmd += ["-stream_loop", "-1", "-i", os.path.join(a.project, meta["music"])]
@@ -461,8 +503,15 @@ def cmd_audio(a):
             fc += f"[{k}:a]volume={float(meta.get('sfxVolume', 0.6))}[x];"
             mixl.append("[x]")
         fc += "".join(mixl) + f"amix=inputs={len(mixl)}:duration=first:normalize=0,{af}[a]"
-        cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", final_a]
-    sh(cmd)
+        cmd += ["-filter_complex", fc, "-map", "[a]", "-t", f"{total:.6f}", "-c:a", "aac", "-b:a", "192k", dst]
+        sh(cmd)
+
+    master(final_a, bool(meta.get("music")))
+    plain = os.path.join(b, "audio_tanpa_musik.m4a")
+    if meta.get("music"):
+        master(plain, False)
+    elif os.path.exists(plain):
+        os.remove(plain)
 
     tl = {"meta": {k: v for k, v in meta.items() if k not in ("tts", "pronounce", "brandSource", "themeOptions")},
           "fps": fps, "width": W_, "height": H_, "format": meta.get("format"), "total": total, "frames": sum(s["frames"] for s in out),
@@ -526,6 +575,8 @@ def cmd_stills(a):
     tl = json.load(open(os.path.join(a.project, "build", "timeline.json")))
     portrait = tl["height"] > tl["width"]
     tw, th, cols_ = (300, 534, 6) if portrait else (640, 360, 3)
+    if a.phone:  # seukuran layar HP yang dipegang tegak (390 px): yang tidak terbaca di sini, tidak terbaca penonton
+        tw, th, cols_ = (390, 694, 3) if portrait else (390, 220, 3)
     for k in range(0, len(files), 6):
         chunk = files[k:k + 6]
         cmd = ["ffmpeg", "-y", "-v", "error"]
@@ -564,6 +615,11 @@ def cmd_render(a, preview=False):
     sh(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", os.path.join(b, "audio_final.m4a"), "-map", "0:v", "-map", "1:a",
         "-c:v", "copy", "-c:a", "copy", "-t", f"{tl['total']:.6f}", "-movflags", "+faststart", final])
     say(f"\nselesai → {final}")
+    plain = os.path.join(b, "audio_tanpa_musik.m4a")
+    if not preview and os.path.exists(plain):  # gambar sama persis; musik bisa dipasang sendiri di TikTok/CapCut/YouTube
+        alt = os.path.join(a.project, "out", slug + ".tanpa-musik.mp4")
+        sh(["ffmpeg", "-y", "-v", "error", "-i", silent, "-i", plain, "-map", "0:v", "-map", "1:a", "-c", "copy", "-t", f"{tl['total']:.6f}", "-movflags", "+faststart", alt])
+        say(f"versi tanpa musik → {alt}")
     if not preview:
         subprocess.run([sys.executable, os.path.join(HERE, "verify.py"), a.project, final])
     return final
@@ -594,6 +650,7 @@ def main():
     ap.add_argument("--no-download", action="store_true", help="brand: jangan unduh font Google")
     ap.add_argument("--elevenlabs", action="store_true", help="script: sisipkan tag <break> tiap kalimat")
     ap.add_argument("--at", help="stills: detik (12.4,13.0) atau id scene — lihat tengah animasi/transisi")
+    ap.add_argument("--phone", action="store_true", help="stills: lembar seukuran layar HP, untuk menilai keterbacaan")
     a = ap.parse_args()
     a.project = os.path.abspath(a.project)
     {"doctor": cmd_doctor, "plan": cmd_plan, "script": cmd_script, "init": cmd_init, "brand": cmd_brand, "validate": cmd_validate, "audio": cmd_audio, "lint": cmd_lint, "stills": cmd_stills,

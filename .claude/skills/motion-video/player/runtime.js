@@ -428,7 +428,13 @@ function seek(t) {
   // captions
   if (capEl) {
     const c = capChunks.find(x => t >= x.s - 0.05 && t < x.e);
-    if (c) { if (capEl.textContent !== c.text) capEl.textContent = c.text; capEl.style.opacity = 1; } else capEl.style.opacity = 0;
+    if (c) {
+      if (capEl.textContent !== c.text) { // dua baris: kotaknya mengikuti lebar teks, bukan selebar layar
+        capEl.style.width = ''; capEl.textContent = c.text; const cs = getComputedStyle(capEl);
+        if (capEl.clientHeight > 1.6 * parseFloat(cs.lineHeight) + 2 * parseFloat(cs.paddingTop)) { const g = document.createRange(); g.selectNodeContents(capEl); capEl.style.width = Math.ceil(Math.max(...[...g.getClientRects()].map(r => r.width)) + 2 * parseFloat(cs.paddingLeft) + 2) + 'px'; }
+      }
+      capEl.style.opacity = 1;
+    } else capEl.style.opacity = 0;
   }
 }
 window.seek = seek;
@@ -460,12 +466,15 @@ function brokenWords(root) {
   }
   return out;
 }
-function sceneOverflows(S) {
-  seek(S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45));
+const settleOf = S => S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45);
+function sceneOverflows(S) { return [settleOf(S), ...(S.checks || []).map(t => S.start + t)].some(t => overflowAt(S, t)); }
+function overflowAt(S, t0) {
+  seek(t0);
   const SAFE = safeRect(), bad = r => r.width > 0 && (r.left < SAFE.l - 2 || r.right > SAFE.r + 2 || r.top < SAFE.t - 2 || r.bottom > SAFE.b + 2);
   for (const e of S.el.querySelectorAll('.blk, .t')) if (bad(e.getBoundingClientRect())) return true;
   const note = S.el.querySelector('.srcnote'); // isi tidak boleh menyentuh catatan sumber (HP di landscape punya kolom sendiri)
   if (note) { const y = note.getBoundingClientRect().top - 12; for (const e of S.el.querySelectorAll('.body .blk')) if (!e.closest('.php .dframe') && e.getBoundingClientRect().bottom > y) return true; }
+  const sr = S.el.querySelector('.srch'); if (sr && !PORTRAIT && sr.offsetHeight > sr.parentElement.clientHeight + 4) return true; // daftar tidak memakan jarak ke judul
   if (brokenWords(S.el).length) return true;
   for (const hd of S.el.querySelectorAll('.hd')) {
     const lh = parseFloat(getComputedStyle(hd).lineHeight), lines = Math.round(hd.getBoundingClientRect().height / lh);
@@ -522,7 +531,7 @@ window.lint = () => {
     }
     return r;
   };
-  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill, .fn, .cd, .dframe, .rfm, .doc')].filter(visible).map(o => ({ o, r: clipped(o) })).filter(g => g.r.right > g.r.left && g.r.bottom > g.r.top);
+  const glyphs = root => [...root.querySelectorAll('svg.ico, .node, .vs, .join, img, .panel, .badge, .art, .core, .sat, .pill, .fn, .cd, .dframe, .rfm, .doc, .hbn')].filter(visible).map(o => ({ o, r: clipped(o) })).filter(g => g.r.right > g.r.left && g.r.bottom > g.r.top);
   const blocks = root => [...root.querySelectorAll('.blk')].filter(visible);
   const chromeEls_ = () => visible(chromeEls.wrap) ? [chromeEls.chap, chromeEls.wrap.querySelector('.brand')].filter(Boolean) : [];
 
@@ -532,6 +541,8 @@ window.lint = () => {
     const settle = S.start + clamp(S.lastEnd + 0.05, 0.6, S.dur - 0.45);
 
     /* ---------- 1. pemeriksaan pada saat settle ---------- */
+    seek(settle);
+    for (const c of S.checks || []) if (overflowAt(S, S.start + c)) add('error', 'safe-area', `isi melewati zona aman di detik ${c.toFixed(1)} (sebelum daftar tersaring) — kurangi item atau ringkas teks`);
     seek(settle);
     const T = texts([S.el]), G = glyphs(S.el), B = blocks(S.el);
     for (const b of B) {
@@ -584,7 +595,7 @@ window.lint = () => {
       if (lines > max) add('error', 'headline', `headline ${lines} baris (maks ${max}): ${lb(hd)}`);
     }
     // ritme: jarak antar saudara sama, sejajar, tinggi kartu sama
-    for (const c of S.el.querySelectorAll('.stack,.steps,.stats,.cmp,.bars,.chips,.pts,.tl,.tlv,.fl,.dl,.lines')) {
+    for (const c of S.el.querySelectorAll('.stack,.steps,.stats,.cmp,.bars,.chips,.pts,.tl,.tlv,.fl,.dl,.lines,.srs,.hbl')) {
       const kids = [...c.children].filter(k => visible(k) && !k.matches('.vs')); if (kids.length < 2) continue;
       let rs = kids.map(k => k.getBoundingClientRect());
       if (c.matches('.chips')) {  // chip boleh membungkus ke baris baru: periksa per baris
@@ -630,7 +641,8 @@ window.lint = () => {
         if (b2[i].contains(b2[j]) || b2[j].contains(b2[i])) continue;
         if (ov(b2[i].getBoundingClientRect(), b2[j].getBoundingClientRect(), 4)) add('error', 'motion-overlap', `${lb(b2[i])} menabrak ${lb(b2[j])} saat animasi (${t.toFixed(2)}s)`);
       }
-      const t2 = texts([S.el]);
+      // yang terpotong bingkainya sendiri (kata berganti, baris yang menutup) memang tidak terlihat → bandingkan bagian yang tampak saja
+      const t2 = texts([S.el]).map(({ o, r }) => { const c = clipped(o); return { o, r: { left: Math.max(r.left, c.left), top: Math.max(r.top, c.top), right: Math.min(r.right, c.right), bottom: Math.min(r.bottom, c.bottom) } }; }).filter(x => x.r.right > x.r.left && x.r.bottom > x.r.top);
       for (let i = 0; i < t2.length; i++) for (let j = i + 1; j < t2.length; j++)
         if (t2[i].o !== t2[j].o && ov(t2[i].r, t2[j].r, 2)) add('error', 'motion-overlap', `teks ${lb(t2[i].o)} melintasi ${lb(t2[j].o)} saat animasi (${t.toFixed(2)}s)`);
     }

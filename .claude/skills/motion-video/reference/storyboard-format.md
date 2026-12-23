@@ -25,7 +25,8 @@
 | `brand` | – | Teks pengganti logo |
 | `fps` | `30` | 24 / 25 / 30 / 60 |
 | `captions` | **wajib `true`/`false`** | Subtitle ucapan di bawah video. **Tanyakan user dulu**; `null`/kosong ditolak `validate`. `true` otomatis menyisakan ruang bawah |
-| `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara pop/whoosh tepat di waktu visual (tanyakan user) |
+| `sfx`, `sfxVolume` | `false`, `0.6` | Efek suara sesuai aksi (pop, klik kursor, ketikan, whoosh saat layar bergeser) tepat di waktu visual (tanyakan user) |
+| `mustShow` | – | Hal yang wajib muncul (diucapkan atau tertulis): `["gratis ongkir", "garansi\|bergaransi"]`. `\|` = salah satu ejaan. Ada yang terlewat → `validate` menolak |
 | `maxStaticGap` | `9` | Peringatan bila layar tanpa elemen baru > N detik |
 | `font` | Inter (dibundel) | Diisi `brand` dari font proyek user: `{"family":"Poppins","files":{"500":"assets/fonts/…woff2","700":"…"}}` |
 | `fontDisplay` | dari `brand` (opsional) | Font khusus judul & angka besar bila proyek memakai dua font. Bentuknya sama dengan `font` |
@@ -34,7 +35,7 @@
 | `pacing` | `{lead:.5, tail:.7, cueLead:.12}` | Hening awal/akhir scene (dtk) & berapa dtk elemen muncul *sebelum* kata |
 | `targetDuration` | – | Target durasi **total** video (detik). Dicek di `audio` & `verify`; jumlah `targetDuration` scene harus sama |
 | `fit` | `{maxSpeed:1.25}` | Batas percepatan suara saat mengepaskan ke `targetDuration` scene |
-| `music`, `musicVolume` | –, `0.14` | File musik (di-loop, fade, otomatis *ducking* saat suara) |
+| `music`, `musicVolume` | –, `0.14` | File musik (di-loop, fade, otomatis *ducking* saat suara). `render` juga membuat versi `.tanpa-musik.mp4` dari gambar yang sama |
 
 ### `meta.tts`
 | provider | Keterangan |
@@ -107,6 +108,7 @@ Foto (`image`) membesar sangat pelan agar hidup; `"still":true` mematikan.
 
 ### `statement` — tipografi bertahap
 `lines:[{text(≤24; portrait ≤28), cue}]` (1–3), `icon`, `eyebrow`. Baris lama meredup saat baris baru diucapkan.
+`strikeCue` pada satu baris = baris itu dicoret saat dibantah, lalu baris berikutnya memberi yang benar.
 
 ### `bignum` — satu angka raksasa
 `value`, `valueCue`, `prefix`, `suffix`, `decimals`, `label` (≤ 90; portrait ≤ 70), `eyebrow`. Tampilan ≤ 12 kar. (portrait ≤ 9).
@@ -136,6 +138,18 @@ Titik tanpa cue diisi di antara cue terdekat; beri cue minimal di titik awal, ti
 ### `reveal` — sebelum/sesudah
 `headline`, `before:{src, label(≤24)}`, `after:{src, label, cue}`. Dua gambar **berukuran sama**. Garis menyapu penuh, lalu berhenti di tengah.
 
+### `swap` — satu kalimat, satu kata berganti
+`before` (≤ 28; portrait ≤ 30), `items:[{text, icon?, cue}]` 2–5, `after` (opsional, batas sama), `afterCue`, `eyebrow`.
+`text` ≤ 20 (portrait ≤ 13, atau ≤ 11 bila ber-ikon). Kata pertama hadir sejak awal supaya kalimat tidak bolong; kata berikutnya masuk tepat saat diucapkan. Kalimat harus tetap benar untuk **setiap** kata. Beri jarak ≥ 0,6 dtk antar kata; panjang kata sebaiknya mirip.
+
+### `search` — mengetik, lalu daftar tersaring
+`headline`, `query` (≤ 34; portrait ≤ 22), `queryCue` (mulai mengetik), `resultCue` (menyaring; bawaan sesudah ketikan selesai), `placeholder`, `match` (nomor item yang tersisa, mis. `2` atau `[2,4]`), `items:[{icon, title(≤36; portrait ≤28), text(≤36; portrait ≤32), tags?}]` 3–4, `source`.
+`validate` mengecek kata kuncinya memang ada di item yang cocok saja; cocok lewat makna → isi `tags`. Isi daftar bukan data asli → `"source": "data contoh"`.
+
+### `hub` — banyak ke satu, atau satu ke banyak
+`headline`, `dir`: `in` (bawaan) \| `out`, `hub:{label(≤26; portrait ≤18), icon, cue?}` atau `"logo": true` (memakai `meta.logo`), `items:[{icon, title(≤28; portrait ≤22), cue}]` 3–5, `source`.
+Garis tergambar saat itemnya disebut; `hub.cue` membuat pusatnya berdenyut saat namanya diucapkan. Bila urutannya penting pakai `flow`, bukan `hub`.
+
 ## Ilustrasi (`split` → `visual.type: "draw"`)
 SVG yang Anda gambar sendiri untuk topik apa pun. Panel menjaganya tetap di tempat. Aturan (ditegakkan `validate`):
 - `viewBox` ±480×400, `fill="none" stroke="currentColor" stroke-width="7"`, ujung bulat; 6–20 bentuk.
@@ -148,7 +162,7 @@ Contoh: `examples/story/assets/warung.svg`.
 `text` (≤ 140, `*sorot*`, `textCue`), `author` (`authorCue`).
 
 ## Contoh lengkap
-`examples/demo/storyboard.json` (13 scene, layout dasar) · `examples/story/storyboard.json` (10 scene, layout bercerita).
+`examples/demo/storyboard.json` (13 scene, layout dasar) · `examples/story/storyboard.json` (10 scene, layout bercerita) · `examples/album/storyboard.json` (6 scene: `swap`, `search`, `hub`, coretan, `mustShow`).
 
 ## Batas tambahan agar teks tidak terbelah / bertumpuk
 - Judul item `steps` 4 kolom: kata terpanjang ≤ 13 huruf. `timeline` 4 kolom ≤ 16, 5 kolom ≤ 13 (landscape). Ganti kata panjang ("Memperhitungkan") dengan yang pendek ("Hitung").

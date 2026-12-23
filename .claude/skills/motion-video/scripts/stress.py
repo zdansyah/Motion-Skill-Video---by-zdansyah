@@ -142,6 +142,20 @@ def scenes_for(fmt, caps=False):
     add("reveal", ["a"], headline=fill(hd("reveal"), 3, hl=True), before={"src": "assets/test.jpg", "label": fill(24, 1)},
         after={"src": "assets/screen.png", "label": fill(24, 3), "cue": "a"})
     add("split", ["v"], headline=fill(hd("split"), 2), lede=fill(80, 1), visual={"type": "draw", "src": "assets/ilustrasi.svg", "cue": "v"})
+    # ---- kata berganti, pencarian, pusat ----
+    add("statement", ["a", "x", "b"], lines=[{"text": fill(ln, 2, maxw=14), "cue": "a", "strikeCue": "x"}, {"text": fill(ln, 6, hl=True, maxw=14), "cue": "b"}])
+    lm, wm = SB.SWAP_MAX[fmt]
+    for n, ic in ((2, False), (5, True)):
+        cs = [chr(97 + i) for i in range(n)]
+        add("swap", cs, eyebrow=fill(20), before=fill(lm, 1, hl=True), after=fill(lm, 5),
+            items=[{"text": fill(wm - (2 if P and ic else 0), i * 2, maxw=wm - 2), "cue": c, **({"icon": "users"} if ic else {})} for i, c in enumerate(cs)])
+    for n, m in ((3, 1), (4, 3), (4, [2, 4])):
+        add("search", ["q", "r"], headline=fill(hd("search"), n, hl=True), query=fill(22 if P else 34, 1), queryCue="q", resultCue="r", match=m, source=src,
+            items=[{"icon": "file", "title": fill(28 if P else 36, i), "text": fill(32 if P else 36, i + 4)} for i in range(n)])
+    for n, d in ((3, "in"), (5, "in"), (4, "out")):
+        cs = [chr(97 + i) for i in range(n)]
+        add("hub", cs, headline=fill(hd("hub"), n, hl=True), dir=d, source=src, hub={"label": fill(18 if P else 26, 2, maxw=11 if P else 16), "icon": "database", **({"logo": True} if n == 4 else {})},
+            items=[{"icon": "cart", "title": fill(22 if P else 28, i), "cue": c} for i, c in enumerate(cs)])
     # kasus ekstrem: token panjang tanpa spasi
     add("bullets", ["a", "b"], headline="Kunjungi *tokokami*", lede="www.tokokuenakbangetmurahsekali.co.id",
         items=[{"icon": "link", "title": "Pertanggungjawabannya", "text": "Hubungi https://contoh.co.id/promo-akhir-tahun", "cue": "a"},
